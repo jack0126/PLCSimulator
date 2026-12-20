@@ -17,7 +17,7 @@ public partial class MainWindow : Window
         // 对话框服务：VM 层经 IDialogService 访问系统/窗口对话框，本窗口作为统一 Owner
         _viewModel = new MainWindowViewModel(new DialogService(this));
         DataContext = _viewModel;
-        Title = $"PLCSimulator · v0.1.0 · {Environment.UserName}";
+        Title = $"PLCSimulator · v1.0.0 · {Environment.UserName}";
 
         _timer = new DispatcherTimer(DispatcherPriority.Background)
         {
