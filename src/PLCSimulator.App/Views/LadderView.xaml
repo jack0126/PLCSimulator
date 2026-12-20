@@ -1,0 +1,227 @@
+<UserControl x:Class="PLCSimulator.App.Views.LadderView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <!-- 单元格按钮：无边框扁平样式，导通/空槽用前景色区分 -->
+        <Style x:Key="LadderCellButton" TargetType="Button">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource GridLine}" BorderThickness="1,0,1,0">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding IsLit}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Ok}"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <DataTemplate x:Key="LadderCellTemplate">
+            <Button Style="{StaticResource LadderCellButton}"
+                    Command="{Binding EditCommand}" ToolTip="点击编辑元件">
+                <StackPanel>
+                    <TextBlock Text="{Binding Glyph}" FontFamily="Consolas" FontSize="14"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    <TextBlock Text="{Binding ValueText}" FontSize="10" Margin="0,1,0,0"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- DataContext 为 LadderViewModel，由 MainWindow 注入 -->
+    <Border Background="{DynamicResource CardBg}" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1">
+        <DockPanel Margin="10">
+            <!-- 左侧：梯形图集合列表（打开即编辑，所有集合参与扫描） -->
+            <Border DockPanel.Dock="Left" Width="180" Margin="0,0,10,0"
+                    Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                        <Button Command="{Binding NewCollectionCommand}" Padding="10,5">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 新建" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding DeleteCollectionCommand}" Padding="10,5" Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 删除" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <TextBlock Text="集合名称" FontSize="11" Margin="0,0,0,3"
+                                   Foreground="{DynamicResource InkMuted}"/>
+                        <TextBox Padding="4,3" ToolTip="修改选中集合名称（失焦生效）"
+                                 IsEnabled="{Binding HasSelection}"
+                                 Text="{Binding SelectedCollection.Name, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                    <ListBox ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollection}"
+                             Background="Transparent" BorderBrush="{DynamicResource GridLine}" BorderThickness="1" Margin="0,8"
+                             Foreground="{DynamicResource Ink}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemContainerStyle>
+                            <Style TargetType="ListBoxItem">
+                                <Setter Property="Padding" Value="0"/>
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="ListBoxItem">
+                                            <Border x:Name="Bd" Background="Transparent" CornerRadius="4"
+                                                    Padding="8,5" Margin="1,1" SnapsToDevicePixels="True">
+                                                <ContentPresenter/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}"/>
+                                                </Trigger>
+                                                <Trigger Property="IsSelected" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource GridSelBg}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </ListBox.ItemContainerStyle>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <!-- 右端：扫描周期信息（设定周期；运行中含实测平均耗时） -->
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{DynamicResource InkMuted}" Text="{Binding ScanInfoText}"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Command="{Binding AddRungCommand}" Padding="12,5">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 添加梯级" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding DeleteRungCommand}" Padding="12,5" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 删除梯级" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding SaveXmlCommand}" Padding="12,5" Margin="16,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 保存 XML" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding LoadXmlCommand}" Padding="12,5" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 载入 XML" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Border CornerRadius="11" Padding="10,3" Margin="20,0,0,0" VerticalAlignment="Center"
+                            Background="{DynamicResource StatusIdleBg}" BorderBrush="{DynamicResource StatusIdleBorder}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
+                                                <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock FontSize="12" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <!-- 默认文案必须走 Setter：本地 Text 属性会压过 Style 触发器导致不更新 -->
+                                        <Setter Property="Text" Value="扫描停止"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
+                                                <Setter Property="Text" Value="扫描运行中"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+            <ListBox ItemsSource="{Binding Rungs}" SelectedItem="{Binding SelectedRung}"
+                     Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                     HorizontalContentAlignment="Stretch" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="ListBoxItem">
+                                    <Border x:Name="Bd" Background="Transparent" Padding="0,1"
+                                            BorderBrush="{DynamicResource GridLine}" BorderThickness="0,0,0,1">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsSelected" Value="True">
+                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource GridSelBg}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center" Margin="8,0,0,0"
+                                      ToolTip="启用/停用梯级"/>
+                            <TextBlock Text="{Binding Number, StringFormat=#{0}}" Width="34" Margin="8,0,4,0"
+                                       TextAlignment="Right" FontSize="12"
+                                       Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                            <!-- 左母线 -->
+                            <Border Width="3" Height="46" CornerRadius="1.5" VerticalAlignment="Center"
+                                    Background="{DynamicResource Accent}" Opacity="0.85"/>
+                            <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource LadderCellTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ContentControl Content="{Binding Output}" ContentTemplate="{StaticResource LadderCellTemplate}"/>
+                            <!-- 右母线 -->
+                            <Border Width="3" Height="46" CornerRadius="1.5" VerticalAlignment="Center"
+                                    Background="{DynamicResource Accent}" Opacity="0.85"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

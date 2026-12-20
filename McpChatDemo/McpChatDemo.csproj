@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>McpChatDemo</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MCP 客户端（与服务端 1.4.2 同版本） -->
+    <PackageReference Include="ModelContextProtocol" Version="1.4.2" />
+    <!-- OpenAI 兼容接口客户端 -->
+    <PackageReference Include="OpenAI" Version="2.8.0" />
+    <!-- FunctionInvokingChatClient 自动执行工具调用 + OpenAI 客户端的 IChatClient 适配 -->
+    <PackageReference Include="Microsoft.Extensions.AI" Version="10.5.0" />
+    <PackageReference Include="Microsoft.Extensions.AI.OpenAI" Version="10.3.0" />
+  </ItemGroup>
+
+</Project>

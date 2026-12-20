@@ -1,0 +1,246 @@
+<Window x:Class="PLCSimulator.App.Views.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PLCSimulator.App.Views"
+        Title="配置" Width="480" Height="680"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
+        ShowInTaskbar="False" Background="{DynamicResource WindowBg}">
+    <Window.Resources>
+        <!-- 卡片容器 -->
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16,12,16,14"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <!-- 卡片标题行 -->
+        <Style x:Key="CardHead" TargetType="DockPanel">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <Style x:Key="CardAccent" TargetType="Border">
+            <Setter Property="Width" Value="4"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="CornerRadius" Value="2"/>
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+            <Setter Property="Margin" Value="0,1,10,1"/>
+        </Style>
+        <Style x:Key="CardTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="CardDivider" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource Divider}"/>
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+        </Style>
+        <!-- 表单行 -->
+        <Style x:Key="FieldRow" TargetType="Grid">
+            <Setter Property="Margin" Value="0,6,0,0"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="FieldControl" TargetType="Control">
+            <Setter Property="Margin" Value="0,0,0,0"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="18" TextElement.Foreground="{DynamicResource Ink}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+        <StackPanel>
+            <!-- 面板点位 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Purple}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="面板点位"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="76"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="28"/>
+                            <ColumnDefinition Width="76"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="12"/>
+                            <RowDefinition Height="30"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="输入点数"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="修改后自动生效（1~256）"/>
+                        <TextBlock Grid.Column="3" Style="{StaticResource FieldLabel}" Text="输出点数"/>
+                        <TextBox Grid.Column="4" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="修改后自动生效（1~256）"/>
+                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="输入寄存器"/>
+                        <TextBox Grid.Row="2" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.IrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="面板中央显示点数（1~256）"/>
+                        <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource FieldLabel}" Text="保持寄存器"/>
+                        <TextBox Grid.Row="2" Grid.Column="4" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.HrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="面板中央显示点数（1~256）"/>
+                    </Grid>
+                    <TextBlock Text="修改后自动生效，面板页点位随之增减" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+            <!-- Modbus-TCP 服务 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Modbus-TCP 服务"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="TCP 端口"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 IsEnabled="{Binding CanEditConnectionSettings}"
+                                 ToolTipService.ShowOnDisabled="True" ToolTip="启动时读取，服务停止后可修改"
+                                 Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}"/>
+                    </Grid>
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding ListenLocalOnly}"
+                              IsEnabled="{Binding CanEditConnectionSettings}"
+                              ToolTipService.ShowOnDisabled="True" ToolTip="启动时读取，服务停止后可修改"
+                              Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Modbus-RTU 串口设置 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Orange}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="Modbus-RTU 串口设置"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <CheckBox Content="启用 RTU（随“启动 / 停止”同步开关串口服务）" IsChecked="{Binding Rtu.Enabled}"
+                              IsEnabled="{Binding CanEditConnectionSettings}" ToolTipService.ShowOnDisabled="True" ToolTip="服务停止后可修改"
+                              Margin="0,0,0,4"/>
+                    <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
+                    <StackPanel IsEnabled="{Binding Rtu.Enabled}">
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="串口"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.ComPorts}" SelectedItem="{Binding Rtu.SelectedComPort}"/>
+                        <Button Grid.Column="2" Content="刷新" Command="{Binding Rtu.RefreshPortsCommand}"
+                                Height="30" Padding="14,0" MinWidth="60" Margin="8,0,0,0"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="波特率"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.BaudRates}" SelectedItem="{Binding Rtu.SelectedBaudRate}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="数据位"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.DataBitsOptions}" SelectedItem="{Binding Rtu.SelectedDataBits}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="校验位"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.ParityOptions}" SelectedItem="{Binding Rtu.SelectedParity}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="停止位"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.StopBitsOptions}" SelectedItem="{Binding Rtu.SelectedStopBits}"/>
+                    </Grid>
+                    </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 梯形图 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Purple}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="梯形图"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <CheckBox Content="启用梯形图功能（随“启动 / 停止”同步开关扫描引擎）" IsChecked="{Binding LadderEnabled}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- MCP 服务 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Orange}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="MCP 服务"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <CheckBox Content="启用 MCP 服务（随“启动 / 停止”同步开关）" IsChecked="{Binding Mcp.Enabled}"/>
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Mcp.ListenLocalOnly}"
+                              Margin="0,12,0,0" ToolTip="取消后监听 0.0.0.0，局域网可接入；服务运行中修改将立即重启生效"/>
+                </StackPanel>
+            </Border>
+
+            <!-- 显示设置 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Ok}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="显示设置"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="浮点字序"/>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding FloatWordOrders}" SelectedItem="{Binding FloatWordOrder}"/>
+                    </Grid>
+                    <CheckBox Content="地址 1 基显示（16 进制 40001）" IsChecked="{Binding OneBasedAddress}"
+                              Margin="0,12,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+        </ScrollViewer>
+
+        <Button Grid.Row="1" IsCancel="True" Style="{StaticResource AccentButton}"
+                Padding="28,7" MinWidth="88" HorizontalAlignment="Right"
+                Margin="0,10,0,0" Content="关闭"/>
+    </Grid>
+</Window>

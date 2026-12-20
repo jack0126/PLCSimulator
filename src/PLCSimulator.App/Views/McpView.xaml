@@ -1,0 +1,161 @@
+<UserControl x:Class="PLCSimulator.App.Views.McpView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- DataContext 为 McpViewModel（MCP 状态字段），由 MainWindow 注入 -->
+    <UserControl.Resources>
+        <!-- 说明小卡片：浅色底 + 标题行彩色竖条（与配置页卡片同一视觉语言） -->
+        <Style x:Key="InfoCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource ValueCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10,12,11"/>
+        </Style>
+        <Style x:Key="MiniAccent" TargetType="Border">
+            <Setter Property="Width" Value="3"/>
+            <Setter Property="CornerRadius" Value="1.5"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="DockPanel.Dock" Value="Left"/>
+            <Setter Property="Margin" Value="0,1,8,1"/>
+        </Style>
+        <Style x:Key="MiniTitle" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        </Style>
+        <Style x:Key="CardBody" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        </Style>
+        <!-- 权限徽标：描边胶囊，颜色由使用处指定 -->
+        <Style x:Key="PermBadge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="DockPanel.Dock" Value="Right"/>
+        </Style>
+    </UserControl.Resources>
+    <Border Background="{DynamicResource CardBg}" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1">
+        <ScrollViewer x:Name="McpScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+        <!-- Grid 以 MinHeight 撑满视口，StackPanel 在其中保持垂直居中；内容超出视口时 Grid 随内容增高，转为滚动而非上下裁切 -->
+        <Grid MinHeight="{Binding ViewportHeight, ElementName=McpScroll}">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="680">
+            <!-- 运行状态胶囊：MCP 服务随配置页勾选启停；连接与操作日志见底部日志区（MCP日志卡片） -->
+            <Border CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1"
+                    HorizontalAlignment="Center">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource StatusIdleBg}"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource StatusIdleBorder}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource StatusRunBg}"/>
+                                <Setter Property="BorderBrush" Value="{DynamicResource StatusRunBorder}"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="9" Height="9" Margin="0,0,7,0">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+                    <TextBlock VerticalAlignment="Center" FontSize="12">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <!-- 默认文案必须走 Setter：本地 Text 属性会压过 Style 触发器导致不更新 -->
+                                <Setter Property="Text" Value="服务已停止"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter Property="Text" Value="服务运行中"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas" FontSize="14" FontWeight="Bold"
+                       HorizontalAlignment="Center" Margin="0,14,0,0"
+                       Foreground="{DynamicResource Accent}"/>
+            <TextBlock Text="{Binding AccessHint}" FontSize="12"
+                       HorizontalAlignment="Center" Margin="0,4,0,0"
+                       Foreground="{DynamicResource InkMuted}"/>
+            <!-- Run.Text 默认 TwoWay 绑定，只读属性必须显式 OneWay，否则启动即抛 InvalidOperationException；两个 Run 须同行紧邻，避免内联间空白折叠出多余空格 -->
+            <TextBlock FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0">
+                <TextBlock.ToolTip>旧版 HTTP+SSE 传输客户端使用此地址</TextBlock.ToolTip>
+                <Run Text="旧版 SSE：" Foreground="{DynamicResource InkFaint}"/><Run Text="{Binding SseEndpoint, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource InkSoft}"/>
+            </TextBlock>
+            <Border Height="1" Background="{DynamicResource Divider}" Margin="0,16,0,14"/>
+            <!-- 接入方式：一句话说明启停联动 -->
+            <Border Style="{StaticResource InfoCard}">
+                <StackPanel>
+                    <DockPanel>
+                        <Border Style="{StaticResource MiniAccent}"/>
+                        <TextBlock Style="{StaticResource MiniTitle}" Text="接入方式"/>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource CardBody}" Margin="0,6,0,0"
+                               Text="配置页勾选「启用 MCP 服务」后，随主工具栏「启动 / 停止」同步开关；运行中修改“仅本机”监听范围立即重启生效。"/>
+                </StackPanel>
+            </Border>
+            <!-- 点位权限 / 地址与工具：两列并排 -->
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="10"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Grid.Column="0" Style="{StaticResource InfoCard}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border Style="{StaticResource MiniAccent}" Background="{DynamicResource Ok}"/>
+                            <TextBlock Style="{StaticResource MiniTitle}" Text="点位权限"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Border Style="{StaticResource PermBadge}" BorderBrush="{DynamicResource Ok}">
+                                <TextBlock Text="只读" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource CardBody}" Text="X 输入端口 / IR 输入寄存器"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,7,0,0">
+                            <Border Style="{StaticResource PermBadge}" BorderBrush="{DynamicResource Orange}">
+                                <TextBlock Text="可读写" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Orange}"/>
+                            </Border>
+                            <TextBlock Style="{StaticResource CardBody}" Text="Y 输出端口 / HR 保持寄存器"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Style="{StaticResource InfoCard}">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border Style="{StaticResource MiniAccent}" Background="{DynamicResource Purple}"/>
+                            <TextBlock Style="{StaticResource MiniTitle}" Text="地址与工具"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource CardBody}" Margin="0,8,0,0">
+                            <Run Text="地址仅接受面板记法 "/><Run Text="X00 / Y00 / IR00 / HR00" FontFamily="Consolas"/><Run Text="，X/Y 端口可通过面板别名识别真实端口。"/>
+                        </TextBlock>
+                        <TextBlock Style="{StaticResource CardBody}" Margin="0,7,0,0">
+                            <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、别名与当前值。"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <TextBlock Style="{StaticResource CardBody}" FontSize="11" Foreground="{DynamicResource InkFaint}"
+                       Margin="2,10,0,0" Text="连接与操作日志见底部日志区「MCP日志」卡片。"/>
+        </StackPanel>
+        </Grid>
+        </ScrollViewer>
+    </Border>
+</UserControl>

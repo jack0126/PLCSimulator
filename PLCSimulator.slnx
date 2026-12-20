@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PLCSimulator.App/PLCSimulator.App.csproj" />
+    <Project Path="src/PLCSimulator.Core/PLCSimulator.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PLCSimulator.Core.Tests/PLCSimulator.Core.Tests.csproj" />
+  </Folder>
+</Solution>
