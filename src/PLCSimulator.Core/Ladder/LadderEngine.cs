@@ -80,13 +80,16 @@ public sealed class LadderEngine
     /// <summary>历次扫描平均耗时（ms，未扫描过为 0）。</summary>
     public double AvgScanMs => _avgScanUs / 1000.0;
 
-    /// <summary>启动扫描：边沿记忆置为未知、耗时统计清零后开后台循环任务；已运行时为空操作。</summary>
-    public void Start()
+    /// <summary>启动扫描：先为全部集合的自定义变量分配真实地址并解析梯级中的 $引用（错误以文本返回，
+    /// 引用无法解析的梯级自动停用），随后边沿记忆置为未知、耗时统计清零并开后台循环任务；已运行时为空操作。</summary>
+    public List<string> Start()
     {
+        var errors = new List<string>();
         if (IsRunning)
         {
-            return;
+            return errors;
         }
+        errors.AddRange(AllocateVariables());
         _cts = new CancellationTokenSource();
         _edgePrev = null; // 重新启动时边沿记忆置为未知，首个周期按当前信号建立基线，不产生伪边沿
         _lastScanUs = 0;
@@ -94,6 +97,116 @@ public sealed class LadderEngine
         _scanCount = 0; // 耗时统计随启动清零
         IsRunning = true;
         _loop = Task.Run(() => LoopAsync(_cts.Token));
+        return errors;
+    }
+
+    /// <summary>变量地址分配与 $引用解析（仅启动时调用）：
+    /// 对 X/Y/IR/HR 四区各自维护一个计数器，从 0xF000 起按 集合列表顺序 → 声明顺序 全局依次分配；
+    /// 随后将各梯级触点/线圈的 $变量引用回写为真实地址，未声明/类型不匹配的引用所在梯级自动停用并报错。</summary>
+    private List<string> AllocateVariables()
+    {
+        var errors = new List<string>();
+        int[] counters = [LadderVariableName.BaseAddress, LadderVariableName.BaseAddress,
+            LadderVariableName.BaseAddress, LadderVariableName.BaseAddress];
+        foreach (LadderProgram program in _programs)
+        {
+            var map = new Dictionary<string, LadderVariable>(StringComparer.Ordinal);
+            foreach (LadderVariable variable in program.Variables)
+            {
+                if (!LadderVariableName.TryNormalizeDeclaration(variable.Name, out string name))
+                {
+                    errors.Add($"集合「{program.Name}」变量 \"{variable.Name}\" 名称无效（应以字母开头，仅字母与数字），已跳过");
+                    continue;
+                }
+                variable.Name = name;
+                if (map.ContainsKey(name))
+                {
+                    errors.Add($"集合「{program.Name}」变量 {name} 重复声明，已跳过");
+                    continue;
+                }
+                int area = (int)variable.Area;
+                if (counters[area] > LadderVariableName.SegmentEnd)
+                {
+                    errors.Add($"集合「{program.Name}」变量 {name} 无可分配地址（0xF000~0xFFFF 段已用尽），已跳过");
+                    continue;
+                }
+                variable.Address = counters[area]++;
+                map[name] = variable;
+            }
+            for (int i = 0; i < program.Rungs.Count; i++)
+            {
+                LadderRung rung = program.Rungs[i];
+                bool TryResolve(string? name, bool needWord, out TargetRef target, out string error)
+                {
+                    target = default;
+                    error = "";
+                    if (name is null)
+                    {
+                        return true; // 非变量引用，由既有地址校验负责
+                    }
+                    // 引用写作 $名，声明名为裸名（容忍模型中残留的 $ 前缀写法）
+                    string key = name.StartsWith('$') ? name[1..] : name;
+                    if (!map.TryGetValue(key, out LadderVariable? variable))
+                    {
+                        error = $"变量 {name} 未在集合中声明";
+                        return false;
+                    }
+                    if (variable.IsWordArea != needWord)
+                    {
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
+                        return false;
+                    }
+                    target = new TargetRef(variable.ToDataArea(), variable.Address);
+                    return true;
+                }
+                for (int s = 0; s < rung.Contacts.Length; s++)
+                {
+                    if (rung.Contacts[s] is not { } contact || contact.Variable is null)
+                    {
+                        continue;
+                    }
+                    if (TryResolve(contact.Variable, needWord: contact.Kind == ContactKind.Cmp, out TargetRef target, out string contactError))
+                    {
+                        rung.Contacts[s] = contact with { Target = target };
+                    }
+                    else
+                    {
+                        rung.Enabled = false;
+                        errors.Add($"集合「{program.Name}」梯级{i + 1}：{contactError}，梯级已自动停用");
+                    }
+                }
+                if (rung.Output is { } output && output.Kind != CoilKind.None)
+                {
+                    var resolved = output;
+                    if (output.Variable is not null)
+                    {
+                        if (TryResolve(output.Variable, needWord: output.Kind.IsWordOp(), out TargetRef target, out string targetError))
+                        {
+                            resolved = resolved with { Target = target };
+                        }
+                        else
+                        {
+                            rung.Enabled = false;
+                            errors.Add($"集合「{program.Name}」梯级{i + 1}：{targetError}，梯级已自动停用");
+                        }
+                    }
+                    if (rung.Enabled && output.OperandVariable is not null)
+                    {
+                        if (TryResolve(output.OperandVariable, needWord: true, out TargetRef operand, out string operandError))
+                        {
+                            resolved = resolved with { RegisterOperand = operand };
+                        }
+                        else
+                        {
+                            rung.Enabled = false;
+                            errors.Add($"集合「{program.Name}」梯级{i + 1}：{operandError}，梯级已自动停用");
+                        }
+                    }
+                    rung.Output = resolved;
+                }
+            }
+        }
+        return errors;
     }
 
     /// <summary>停止扫描：取消并等待循环任务退出、清空导通快照；未运行时为空操作。</summary>
@@ -214,28 +327,36 @@ public sealed class LadderEngine
             if (contact.Kind == ContactKind.Or)
             {
                 // 逻辑或触点：上游能流与该位地址逻辑或，任一为真即导通
-                power |= ReadBit(contact.Target);
+                power |= ReadBit(contact.Target!.Value);
                 slotLit[s] = power;
                 continue;
             }
             if (contact.Kind is ContactKind.Re or ContactKind.Fe)
             {
                 // 边沿触点：跟踪信号自身跳变（与上游能流无关），跳变仅一个扫描周期导通；
+                // 地址留空（Target=null）时跟踪本触点上游能流的跳变；
                 // state=0（未知，如启动/梯级再启用后首次观察）只建立基线不导通，避免伪边沿
-                bool current = ReadBit(contact.Target);
+                bool current = contact.Target is { } target ? ReadBit(target) : power;
                 ref byte state = ref edgePrev[edgeBase + s];
                 bool edgePass = state != 0 && (contact.Kind == ContactKind.Re
                     ? current && state == 1
                     : !current && state == 2);
                 state = (byte)(current ? 2 : 1);
+                if (contact.Target is null)
+                {
+                    // 能流边沿：下降沿时上游能流已断开，脉冲须主动输出一个扫描周期而非与上游相与
+                    slotLit[s] = edgePass;
+                    power = edgePass;
+                    continue;
+                }
                 slotLit[s] = power && edgePass;
                 power &= edgePass;
                 continue;
             }
             bool pass = contact.Kind switch
             {
-                ContactKind.No => ReadBit(contact.Target),
-                ContactKind.Nc => !ReadBit(contact.Target),
+                ContactKind.No => ReadBit(contact.Target!.Value),
+                ContactKind.Nc => !ReadBit(contact.Target!.Value),
                 _ => CompareWord(contact),
             };
             slotLit[s] = power && pass;
@@ -319,7 +440,7 @@ public sealed class LadderEngine
     /// <summary>比较元件：读取寄存器区（IR/HR）当前值与常量比较。</summary>
     private bool CompareWord(LadderContact contact)
     {
-        int value = ReadWord(contact.Target);
+        int value = ReadWord(contact.Target!.Value);
         // 显式转 int 比较：ushort.CompareTo(int) 会误选 CompareTo(object) 抛异常
         int cmp = ((int)value).CompareTo(contact.CompareValue);
         return contact.Op switch

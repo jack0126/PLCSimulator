@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Text.Json;
 
 namespace PLCSimulator.App;
@@ -9,6 +10,91 @@ public static class SettingsStore
     private static readonly string ConfigDir =
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PLCSimulator");
     private static readonly string ConfigFile = Path.Combine(ConfigDir, "settings.json");
+
+    /// <summary>导入暂存目录名：导入的 zip 先解压到此处，下次启动时整体替换配置目录内容。</summary>
+    public const string PendingImportDirName = "_will_be_import_settings_";
+
+    /// <summary>启动时应用待导入设置：暂存目录存在则用其内容整体替换配置目录内容后删除暂存目录（失败时保留暂存目录下次重试）。</summary>
+    public static void ApplyPendingImport()
+    {
+        try
+        {
+            string pending = Path.Combine(ConfigDir, PendingImportDirName);
+            if (!Directory.Exists(pending))
+            {
+                return;
+            }
+            // 清空配置目录下除暂存目录外的全部内容，再把暂存目录内容移入
+            foreach (string child in Directory.EnumerateFileSystemEntries(ConfigDir))
+            {
+                if (string.Equals(child, pending, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                if (Directory.Exists(child))
+                {
+                    Directory.Delete(child, recursive: true);
+                }
+                else
+                {
+                    File.Delete(child);
+                }
+            }
+            foreach (string child in Directory.EnumerateFileSystemEntries(pending))
+            {
+                Directory.Move(child, Path.Combine(ConfigDir, Path.GetFileName(child)));
+            }
+            Directory.Delete(pending);
+        }
+        catch
+        {
+            // 应用失败忽略：暂存目录保留，下次启动重试
+        }
+    }
+
+    /// <summary>导出配置：把 settings.json 与 Ladders 目录写入目标 zip（顶层同名条目，磁盘上不存在对应内容时跳过）。</summary>
+    public static void ExportToZip(string zipPath)
+    {
+        using ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
+        if (File.Exists(ConfigFile))
+        {
+            zip.CreateEntryFromFile(ConfigFile, "settings.json", CompressionLevel.Optimal);
+        }
+        string laddersDir = LadderStore.Folder;
+        if (Directory.Exists(laddersDir))
+        {
+            foreach (string file in Directory.EnumerateFiles(laddersDir, "*", SearchOption.AllDirectories))
+            {
+                string entryName = "Ladders/" + Path.GetRelativePath(laddersDir, file).Replace('\\', '/');
+                zip.CreateEntryFromFile(file, entryName, CompressionLevel.Optimal);
+            }
+        }
+    }
+
+    /// <summary>导入配置：校验 zip 至少含 settings.json 或 Ladders/ 前缀条目，然后整包解压到配置目录下的暂存目录
+    /// （%AppData%\PLCSimulator\_will_be_import_settings_），实际替换在下一次启动时进行；暂存目录已存在时先删除重建。</summary>
+    public static void ImportFromZip(string zipPath)
+    {
+        using (ZipArchive zip = ZipFile.OpenRead(zipPath))
+        {
+            bool hasContent = zip.GetEntry("settings.json") is not null
+                || zip.Entries.Any(e => e.FullName.Replace('\\', '/').StartsWith("Ladders/", StringComparison.OrdinalIgnoreCase));
+            if (!hasContent)
+            {
+                throw new InvalidDataException("压缩包中未找到 settings.json 或 Ladders 目录");
+            }
+            string pendingDir = Path.Combine(ConfigDir, PendingImportDirName);
+            Directory.CreateDirectory(ConfigDir);
+            // 暂存目录已存在时整个删除，再重新建目录后导入，避免旧暂存内容残留
+            if (Directory.Exists(pendingDir))
+            {
+                Directory.Delete(pendingDir, recursive: true);
+            }
+            Directory.CreateDirectory(pendingDir);
+            // ExtractToDirectory 对逃逸路径（zip-slip）条目做防护，不写入暂存目录之外
+            zip.ExtractToDirectory(pendingDir, overwriteFiles: true);
+        }
+    }
 
     /// <summary>settings.json 文档对象：全部持久化字段的聚合（新增字段给默认值即可向后兼容）。</summary>
     public sealed class Settings
@@ -40,6 +126,9 @@ public static class SettingsStore
         public string SelectedParity { get; set; } = "None";
         /// <summary>RTU 上次选用的停止位文本（1/1.5/2）。</summary>
         public string SelectedStopBits { get; set; } = "1";
+
+        /// <summary>梯形图 保存/载入 XML 对话框上次使用的目录；null 表示未记录（首次默认"文档"目录）。</summary>
+        public string? LadderDialogDir { get; set; }
 
         /// <summary>面板点位配置（原 panel.json 内容，已合并入 settings.json）。</summary>
         public PanelConfig? Panel { get; set; }

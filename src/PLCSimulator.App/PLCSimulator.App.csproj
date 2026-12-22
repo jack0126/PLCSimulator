@@ -16,6 +16,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <!-- 应用版本号唯一来源，发布时只改这里 -->
+    <Version>1.0.0</Version>
+    <Copyright>Copyright © jack0126, https://github.com/jack0126/PLCSimulator</Copyright>
   </PropertyGroup>
+
+  <Target Name="PostBuild" AfterTargets="Publish">
+    <Exec Command="call PublishBuildEvent.bat &quot;$(Version)&quot; &quot;$(PublishDir)&quot;" />
+  </Target>
 
 </Project>

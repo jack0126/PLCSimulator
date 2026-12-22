@@ -156,8 +156,8 @@ public sealed class PlcDataStore
 |---|---|---|
 | 常开触点 | `no` | 位为 1 时导通，地址必须为位区（X/Y） |
 | 常闭触点 | `nc` | 位为 0 时导通 |
-| 上升沿触点 | `re` | 位信号 0→1 跳变时仅一个扫描周期导通（IEC R_TRIG 语义，首次观察只建基线不导通） |
-| 下降沿触点 | `fe` | 位信号 1→0 跳变时仅一个扫描周期导通 |
+| 上升沿触点 | `re` | 位信号 0→1 跳变时仅一个扫描周期导通（IEC R_TRIG 语义，首次观察只建基线不导通）；地址可留空，留空时检测本触点上游能流的 0→1 跳变 |
+| 下降沿触点 | `fe` | 位信号 1→0 跳变时仅一个扫描周期导通；地址可留空，留空时检测本触点上游能流的 1→0 跳变（下降沿时上游能流已断开，脉冲主动输出一个扫描周期，PLF 语义） |
 | 比较元件 | `cmp` | 寄存器区（IR/HR）当前值与常量按 `op`（eq/ne/gt/lt/ge/le，兼容 `=`/`<>`/`>`/`<`/`>=`/`<=` 符号）比较，成立导通；另带 `value`（0~65535） |
 | 能流取反 | `inv` | 反转该处能流（其后逻辑取反），无地址；XML 中 Target 省略 |
 | 能流逻辑或 | `or` | 上游能流与位地址（X/Y）逻辑或，任一为真即导通（`power \|= bit`），等效并联支路 |
@@ -183,7 +183,7 @@ public sealed class PlcDataStore
 
 ```xml
 <LadderProgram Name="主程序">
-  <Rung>
+  <Rung Comment="照明灯控制">
     <Contact Type="no" Target="X00" />
     <Contact Type="nc" Target="Y01" />
     <Output Type="set" Target="Y00" />
@@ -207,7 +207,7 @@ public sealed class PlcDataStore
 </LadderProgram>
 ```
 
-- 梯级 `Enabled` 属性仅 false 时写出；空槽以 `<Contact Type="" />` 占位保存，往返后梯级布局不变（仅裁掉尾部连续空槽）；寄存器操作线圈写 `Operand`（寄存器，优先）或 `Value`（常量）
+- 梯级 `Enabled` 属性仅 false 时写出；空槽以 `<Contact Type="" />` 占位保存，往返后梯级布局不变（仅裁掉尾部连续空槽）；寄存器操作线圈写 `Operand`（寄存器，优先）或 `Value`（常量）；边沿触点地址留空时 `Target` 省略（能流边沿）
 
 ### 4.5 MCP 服务（`McpServiceHost` + `PlcPanelTools`）
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -16,15 +17,18 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     private readonly PlcDataStore _store = new();
     private readonly TrafficLog _trafficLog = new();
     private readonly IDialogService _dialogs;
+    private readonly Action _shutdownApplication;
     private TcpServer? _server;
 
-    /// <summary>组合根：创建各子视图模型并接线联动，随后载入持久化设置、刷新串口列表并自动载入梯形图集合。</summary>
-    public MainWindowViewModel(IDialogService dialogs)
+    /// <summary>组合根：创建各子视图模型并接线联动，随后载入持久化设置、刷新串口列表并自动载入梯形图集合。
+    /// shutdownApplication 由主窗口注入（关闭当前应用进程），保持 VM 层零 WPF 依赖。</summary>
+    public MainWindowViewModel(IDialogService dialogs, Action shutdownApplication)
     {
         _dialogs = dialogs;
+        _shutdownApplication = shutdownApplication;
         Panel = new PanelViewModel(_store, this, this, dialogs, SaveSettings);
         // 梯形图集合列表与扫描引擎由 LadderViewModel 创建（引擎直接扫描该列表）
-        Ladder = new LadderViewModel(_store, this, dialogs);
+        Ladder = new LadderViewModel(_store, this, dialogs, SaveSettings);
         LadderEngine = Ladder.Engine;
         // 底部日志区两张卡片各自的 VM；MCP 日志服务实例同时注入 MCP 服务 VM 供主机记录
         CommLog = new CommLogViewModel(_trafficLog);
@@ -33,9 +37,10 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         Rtu = new RtuViewModel(_store, _trafficLog, this);
         // MCP 服务生命周期由 McpViewModel 管理，随主“启动/停止”联动
         Mcp = new McpViewModel(_store, Panel, LadderEngine, this, () => IsRunning, McpLog.Service);
-        // 工具栏视图模型：启停委托回调本 VM 的编排逻辑，快照/主题/设置入口自持
+        // 工具栏视图模型：启停委托回调本 VM 的编排逻辑，快照/设置导入导出/主题/设置入口自持
         Toolbar = new ToolbarViewModel(_store, LadderEngine, this,
-            StartAsync, StopAsync, CanStart, CanStop, SaveSettings, dialogs, () => dialogs.ShowSettings(this));
+            StartAsync, StopAsync, CanStart, CanStop, SaveSettings, dialogs, () => dialogs.ShowSettings(this), RestartApp, () => !IsAnyRunning,
+            () => Ladder.HasUnsavedChanges);
         // 四区表格各有一个专属子类 VM（区域与标题在子类构造中固定），梯形图运行期间写入的地址视为锁定，手动编辑给出提示而非静默覆盖
         Coils = new CoilsViewModel(_store, this, this);
         DiscreteInputs = new DiscreteInputsViewModel(_store, this, this);
@@ -49,6 +54,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             {
                 OnPropertyChanged(nameof(IsAnyRunning));
                 OnPropertyChanged(nameof(CanEditConnectionSettings));
+                Toolbar.RefreshConnectionCommands();
             }
         };
         LoadSettings();
@@ -385,6 +391,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         LadderEnabled = s.LadderEnabled;
         Mcp.ApplySavedSettings(s.McpEnabled, s.McpListenLocalOnly);
         LogCollapsed = s.LogCollapsed;
+        Ladder.LastXmlDir = s.LadderDialogDir;
         Rtu.SelectedComPort = s.SelectedComPort; // 可用性由随后的 RefreshPorts 校验回退
         if (Rtu.BaudRates.Contains(s.SelectedBaudRate))
         {
@@ -414,6 +421,11 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     /// <summary>将当前全部连接/显示/面板设置写回 settings.json（关窗、启停与相关变更后调用；写盘失败静默忽略）。</summary>
     public void SaveSettings()
     {
+        // 设置导入后本会话不再回写内存值，避免关窗/改主题等操作覆盖刚导入的配置（重启后读取导入内容）
+        if (SettingsImported)
+        {
+            return;
+        }
         SettingsStore.Save(new SettingsStore.Settings
         {
             Theme = ThemeManager.Current,
@@ -424,6 +436,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             McpEnabled = Mcp.Enabled,
             McpListenLocalOnly = Mcp.ListenLocalOnly,
             LogCollapsed = LogCollapsed,
+            LadderDialogDir = Ladder.LastXmlDir,
             SelectedComPort = Rtu.SelectedComPort,
             SelectedBaudRate = Rtu.SelectedBaudRate,
             SelectedDataBits = Rtu.SelectedDataBits,
@@ -431,6 +444,29 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             SelectedStopBits = Rtu.SelectedStopBits,
             Panel = Panel.CaptureConfig(),
         });
+    }
+
+    // ---------- 设置导入导出 ----------
+
+    /// <summary>设置导入成功后置位：本会话跳过 SaveSettings 的内存值回写（重启后由新进程读取导入的配置）。</summary>
+    public bool SettingsImported { get; private set; }
+
+    /// <summary>重启应用：启动自身新进程，成功后才关闭当前应用（设置导入完成后由工具栏调用；启动失败时当前实例继续可用）。</summary>
+    private void RestartApp()
+    {
+        SettingsImported = true;
+        try
+        {
+            string? exe = Environment.ProcessPath;
+            if (exe is not null && Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true }) is not null)
+            {
+                _shutdownApplication();
+            }
+        }
+        catch
+        {
+            // 新进程启动失败：当前实例继续可用（导入的配置在下次手动启动时生效）
+        }
     }
 
     // ---------- 复位 ----------

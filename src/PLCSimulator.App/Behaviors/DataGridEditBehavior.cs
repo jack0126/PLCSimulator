@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using PLCSimulator.App.ViewModels;
 
-namespace PLCSimulator.App.Controls;
+namespace PLCSimulator.App.Behaviors;
 
 /// <summary>
 /// DataGrid 编辑跟踪：编辑开始时将行 ViewModel 的 IsEditing 设为 true，编辑结束时设为 false。

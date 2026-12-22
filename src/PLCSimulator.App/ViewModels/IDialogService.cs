@@ -12,6 +12,9 @@ public interface IDialogService
     /// <summary>是否/否确认框：返回 true 表示用户确认。</summary>
     bool Confirm(string message, string title, ConfirmKind kind);
 
+    /// <summary>仅含"确定"按钮的提示框：kind 决定图标（Warning 警告，否则信息）。</summary>
+    void Alert(string message, string title, ConfirmKind kind);
+
     /// <summary>保存文件对话框：输入筛选器、默认文件名、初始目录（空串表示不指定），返回所选完整路径（取消返回 null）。</summary>
     string? PickSavePath(string filter, string fileName, string initialDir);
 

@@ -132,26 +132,66 @@ public class LadderEngineTests
     }
 
     [Fact]
-    public void LadderXml_RoundTrip_PreservesSlotLayout()
+    public void LadderXml_RoundTrip_OmitsEmptySlots()
     {
         var program = new LadderProgram();
-        var rung = Rung((ContactKind.Nc, Di(3))); // 放在槽 0；再放一个到槽 3 验证空槽占位
+        var rung = Rung((ContactKind.Nc, Di(3))); // 槽 0；槽 3 再放一个，中间空槽不序列化
         rung.Contacts[3] = new LadderContact(ContactKind.No, Coil(7));
         rung.Output = new LadderCoil(CoilKind.Reset, Coil(0));
         program.Rungs.Add(rung);
 
         string xml = LadderXml.Save(program);
-        // 保存使用 X/Y 记法
+        // 空槽不再写出 <Contact Type="" /> 占位；保存使用 X/Y 记法
+        Assert.DoesNotContain("Type=\"\"", xml);
         Assert.Contains("Target=\"X03\"", xml);
         Assert.Contains("Target=\"Y07\"", xml);
         var (parsed, errors) = LadderXml.Parse(xml);
         Assert.Empty(errors);
         Assert.Single(parsed.Rungs);
+        // 引擎中空槽直通，载入后触点按序紧凑排列，电路逻辑不变
         Assert.Equal(ContactKind.Nc, parsed.Rungs[0].Contacts[0]!.Value.Kind);
-        Assert.Null(parsed.Rungs[0].Contacts[1]);
+        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[1]!.Value.Kind);
         Assert.Null(parsed.Rungs[0].Contacts[2]);
-        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[3]!.Value.Kind);
         Assert.Equal(CoilKind.Reset, parsed.Rungs[0].Output!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_Parse_ToleratesLegacyEmptySlotPlaceholders()
+    {
+        // 旧版本文件以 <Contact Type="" /> 保留空槽占位，解析仍需按原槽位兼容
+        string xml = """
+            <LadderProgram Name="旧文件">
+              <Rung>
+                <Contact Type="no" Target="X00" />
+                <Contact Type="" />
+                <Contact Type="no" Target="X01" />
+              </Rung>
+            </LadderProgram>
+            """;
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[0]!.Value.Kind);
+        Assert.Null(parsed.Rungs[0].Contacts[1]);
+        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[2]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_RoundTrip_PreservesRungComment()
+    {
+        var program = new LadderProgram();
+        var commented = Rung((ContactKind.No, Di(0)));
+        commented.Comment = "照明灯控制";
+        var blank = new LadderRung();
+        program.Rungs.AddRange([commented, blank]);
+
+        string xml = LadderXml.Save(program);
+        // 有说明写出 Comment 属性；空说明省略属性
+        Assert.Contains("Comment=\"照明灯控制\"", xml);
+        Assert.DoesNotContain("Comment=\"\"", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal("照明灯控制", parsed.Rungs[0].Comment);
+        Assert.Equal("", parsed.Rungs[1].Comment);
     }
 
     [Fact]
@@ -217,8 +257,8 @@ public class LadderEngineTests
         Assert.Equal(ContactKind.Cmp, contact.Kind);
         Assert.Equal(CmpOp.Le, contact.Op);
         Assert.Equal(500, contact.CompareValue);
-        Assert.Equal(DataArea.InputRegister, contact.Target.Area);
-        Assert.Equal(100, contact.Target.Address);
+        Assert.Equal(DataArea.InputRegister, contact.Target!.Value.Area);
+        Assert.Equal(100, contact.Target!.Value.Address);
     }
 
     [Fact]
@@ -366,7 +406,7 @@ public class LadderEngineTests
         var store = new PlcDataStore();
         var program = new LadderProgram();
         var rung = Rung((ContactKind.No, Di(0)));
-        rung.Contacts[1] = new LadderContact(ContactKind.Inv, default);
+        rung.Contacts[1] = new LadderContact(ContactKind.Inv, null);
         rung.Output = new LadderCoil(CoilKind.Coil, Coil(5));
         program.Rungs.Add(rung);
         var engine = new LadderEngine(store, program);
@@ -408,7 +448,7 @@ public class LadderEngineTests
     {
         var program = new LadderProgram();
         var rung = Rung((ContactKind.No, Di(0)));
-        rung.Contacts[1] = new LadderContact(ContactKind.Inv, default);
+        rung.Contacts[1] = new LadderContact(ContactKind.Inv, null);
         program.Rungs.Add(rung);
 
         string xml = LadderXml.Save(program);
@@ -552,6 +592,62 @@ public class LadderEngineTests
     }
 
     [Fact]
+    public async Task RisingEdgeContact_WithoutTarget_FiresOnPowerFlowRising()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        // 上游能流 = X00（常开触点），边沿触点无地址：X00 使能流 0→1 时触发一个扫描周期
+        var setRung = new LadderRung();
+        setRung.Contacts[0] = new LadderContact(ContactKind.No, Di(0));
+        setRung.Contacts[1] = new LadderContact(ContactKind.Re, null);
+        setRung.Output = new LadderCoil(CoilKind.Set, Coil(0));
+        var rstRung = Rung((ContactKind.No, Di(1)));
+        rstRung.Output = new LadderCoil(CoilKind.Reset, Coil(0));
+        program.Rungs.AddRange([setRung, rstRung, MirrorRung()]);
+        var engine = new LadderEngine(store, program);
+
+        engine.Start();
+        await WaitForAsync(() => engine.SnapshotResults() is { Length: > 0 } r && r[0].Length == 3);
+        store.WriteDiscreteInput(0, true); // 能流 0→1 上升沿 → 置位
+        await WaitForAsync(() => store.ReadCoils(0, 1)[0]);
+        // 能流保持为真（X00 仍为高）→ 不再触发
+        store.WriteDiscreteInput(1, true);
+        await WaitForAsync(() => !store.ReadCoils(0, 1)[0]);
+        store.WriteDiscreteInput(1, false);
+        await Task.Delay(LadderEngine.TickMs * 4);
+        Assert.False(store.ReadCoils(0, 1)[0]);
+        // 能流 1→0 后再次 0→1 → 重新触发
+        store.WriteDiscreteInput(0, false);
+        await WaitForAsync(() => !store.ReadCoils(9, 1)[0]);
+        store.WriteDiscreteInput(0, true);
+        await WaitForAsync(() => store.ReadCoils(0, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public async Task FallingEdgeContact_WithoutTarget_FiresOnPowerFlowFalling()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var setRung = new LadderRung();
+        setRung.Contacts[0] = new LadderContact(ContactKind.No, Di(0));
+        setRung.Contacts[1] = new LadderContact(ContactKind.Fe, null);
+        setRung.Output = new LadderCoil(CoilKind.Set, Coil(0));
+        program.Rungs.AddRange([setRung, MirrorRung()]);
+        var engine = new LadderEngine(store, program);
+
+        // 启动时能流已为真：不构成下降沿
+        store.WriteDiscreteInput(0, true);
+        engine.Start();
+        await WaitForAsync(() => store.ReadCoils(9, 1)[0]); // 确认扫描已观察到高电平
+        Assert.False(store.ReadCoils(0, 1)[0]);
+        // 能流 1→0 跳变 → 触发
+        store.WriteDiscreteInput(0, false);
+        await WaitForAsync(() => store.ReadCoils(0, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
     public async Task RisingEdgeContact_HighAtStartup_NoSpuriousEdgeUntilNewTransition()
     {
         var store = new PlcDataStore();
@@ -615,6 +711,27 @@ public class LadderEngineTests
         Assert.Empty(errors);
         Assert.Equal(ContactKind.Re, parsed.Rungs[0].Contacts[0]!.Value.Kind);
         Assert.Equal(ContactKind.Fe, parsed.Rungs[0].Contacts[1]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_EdgeContactWithoutTarget_RoundTrip()
+    {
+        var program = new LadderProgram();
+        var rung = new LadderRung();
+        rung.Contacts[0] = new LadderContact(ContactKind.Re, null);
+        rung.Contacts[1] = new LadderContact(ContactKind.Fe, null);
+        program.Rungs.Add(rung);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("Type=\"re\"", xml);
+        Assert.Contains("Type=\"fe\"", xml);
+        Assert.DoesNotContain("Target=", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(ContactKind.Re, parsed.Rungs[0].Contacts[0]!.Value.Kind);
+        Assert.Null(parsed.Rungs[0].Contacts[0]!.Value.Target);
+        Assert.Equal(ContactKind.Fe, parsed.Rungs[0].Contacts[1]!.Value.Kind);
+        Assert.Null(parsed.Rungs[0].Contacts[1]!.Value.Target);
     }
 
     [Fact]

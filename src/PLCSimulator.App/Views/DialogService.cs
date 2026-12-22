@@ -12,6 +12,12 @@ public sealed class DialogService(Window owner) : IDialogService
         return MessageBox.Show(owner, message, title, MessageBoxButton.YesNo, image) == MessageBoxResult.Yes;
     }
 
+    public void Alert(string message, string title, ConfirmKind kind)
+    {
+        var image = kind == ConfirmKind.Warning ? MessageBoxImage.Warning : MessageBoxImage.Information;
+        MessageBox.Show(owner, message, title, MessageBoxButton.OK, image);
+    }
+
     public string? PickSavePath(string filter, string fileName, string initialDir)
     {
         // Microsoft.Win32 文件对话框无 Owner 属性，模态归属由当前活动窗口决定（与既有行为一致）

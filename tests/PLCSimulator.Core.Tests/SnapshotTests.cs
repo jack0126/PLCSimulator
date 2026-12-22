@@ -64,7 +64,7 @@ public class SnapshotTests
             {
               "coils": [],
               "discreteInputs": [],
-              "inputRegisters": [{ "address": 999999, "value": 1 }],
+              "inputRegisters": [[999999, 1]],
               "holdingRegisters": []
             }
             """;
@@ -73,5 +73,39 @@ public class SnapshotTests
         List<string> errors = SnapshotService.Apply(store, json);
 
         Assert.Empty(errors);
+    }
+
+    [Fact]
+    public void Restore_MalformedEntries_AreSkippedWithoutThrow()
+    {
+        const string json = """
+            {
+              "coils": [[1], [0, 1], [2, 0]],
+              "discreteInputs": [],
+              "inputRegisters": [[3, 70000]],
+              "holdingRegisters": []
+            }
+            """;
+        var store = new PlcDataStore();
+
+        List<string> errors = SnapshotService.Apply(store, json);
+
+        Assert.Empty(errors);
+        Assert.True(store.ReadCoils(0, 1)[0]);
+        Assert.False(store.ReadCoils(2, 1)[0]);
+        // 字区值超出 ushort 范围时被钳制到 65535
+        Assert.Equal(65535, store.ReadInputRegisters(3, 1)[0]);
+    }
+
+    [Fact]
+    public void Restore_NullEntry_ReturnsParseErrorInsteadOfThrowing()
+    {
+        const string json = """{ "coils": [[null, 1]] }""";
+        var store = new PlcDataStore();
+
+        List<string> errors = SnapshotService.Apply(store, json);
+
+        Assert.Single(errors);
+        Assert.Contains("解析失败", errors[0]);
     }
 }

@@ -65,6 +65,7 @@ public partial class LadderCellEditViewModel : ObservableObject
         _selectedKind = kindOptions.Any(o => o.Key == current.Kind) ? current.Kind : ClearKey;
         _selectedCmpOp = OperatorOptionList.Any(o => o.Key == current.CmpOp) ? current.CmpOp : "ge";
         _targetText = current.Target;
+        _variables = current.Variables;
         Bits = new BinaryBitsViewModel((ushort)current.CmpValue, v => ValueText = v.ToString());
         _valueText = current.CmpValue.ToString();
         _operandText = current.Operand;
@@ -76,6 +77,9 @@ public partial class LadderCellEditViewModel : ObservableObject
 
     /// <summary>常量输入的二进制位编辑行（与寄存器编辑对话框共用组件）。</summary>
     public BinaryBitsViewModel Bits { get; }
+
+    /// <summary>当前集合声明的自定义变量（$引用查表校验；null 表示无可用声明）。</summary>
+    private readonly IReadOnlyList<LadderVariable>? _variables;
 
     /// <summary>校验通过后的编辑结果（对话框确认关闭后由调用方读取）。</summary>
     public LadderCellEditModel Result { get; private set; } = new();
@@ -129,6 +133,7 @@ public partial class LadderCellEditViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowValue));
         OnPropertyChanged(nameof(TargetLabelText));
         OnPropertyChanged(nameof(AddressTipText));
+        OnPropertyChanged(nameof(HasAddressTip));
         OnPropertyChanged(nameof(ValueLabelText));
         SyncBits();
     }
@@ -174,17 +179,25 @@ public partial class LadderCellEditViewModel : ObservableObject
     /// <summary>是否显示常量字段（cmp 比较常量 / 操作线圈常量操作数）。</summary>
     public bool ShowValue => IsCmpKind || IsArithKind;
 
-    /// <summary>比较/运算元件操作数是寄存器区，地址提示语不同。</summary>
-    public string TargetLabelText => IsCmpKind
-        ? "操作数地址（IR00 / HR00）"
-        : IsArithKind
-            ? "目标地址（IR00 / HR00）"
-            : "地址（X00 / Y00）";
+    /// <summary>是否为边沿触点（上升沿/下降沿，地址可留空检测能流边沿）。</summary>
+    private bool IsEdgeKind => SelectedKind is LadderKinds.Re or LadderKinds.Fe;
 
-    /// <summary>地址字段下方提示：临时变量用高位地址避免与常规点位冲突，按元件类型显示对应数据区。</summary>
-    public string AddressTipText => IsCmpKind || IsArithKind
-        ? "Tips：临时变量建议使用 IR1000 / HR1000 以后的地址"
-        : "Tips：临时变量建议使用 X1000 / Y1000 以后的地址";
+    /// <summary>比较/运算元件操作数是寄存器区，地址提示语不同；地址栏均支持 $变量名 引用集合变量。</summary>
+    public string TargetLabelText => IsCmpKind
+        ? "操作数地址（IR00 / HR00 或 $变量名）"
+        : IsArithKind
+            ? "目标地址（IR00 / HR00 或 $变量名）"
+            : IsEdgeKind
+                ? "地址（X00 / Y00 或 $变量名，可留空）"
+                : "地址（X00 / Y00 或 $变量名）";
+
+    /// <summary>地址字段下方提示：仅边沿触点说明能流边沿用法；其余类型无提示。</summary>
+    public string AddressTipText => IsEdgeKind
+        ? "Tips：地址留空时检测上游能流的沿变化"
+        : "";
+
+    /// <summary>是否有地址提示（无提示时隐藏 Tip 行，避免留白）。</summary>
+    public bool HasAddressTip => AddressTipText.Length > 0;
 
     /// <summary>常量字段提示语（cmp 为比较常量，操作线圈为常量操作数）。</summary>
     public string ValueLabelText => IsArithKind
@@ -213,7 +226,7 @@ public partial class LadderCellEditViewModel : ObservableObject
         }
         if (IsArith(kind))
         {
-            if (!LadderXml.TryValidateWordTarget(TargetText, out TargetRef dest, out string destError))
+            if (!TryValidateTargetRef(TargetText, needWord: true, out string dest, out string destError))
             {
                 ErrorText = destError;
                 return;
@@ -223,12 +236,11 @@ public partial class LadderCellEditViewModel : ObservableObject
             int cmpValue = 0;
             if (operandText.Length > 0)
             {
-                if (!LadderXml.TryValidateWordTarget(operandText, out TargetRef regOperand, out string operandError))
+                if (!TryValidateTargetRef(operandText, needWord: true, out operandFormatted, out string operandError))
                 {
                     ErrorText = operandError;
                     return;
                 }
-                operandFormatted = LadderXml.FormatWordAddress(regOperand);
             }
             else if (!TryParseConstant(ValueText, "操作数常量", out cmpValue, out string valueError))
             {
@@ -239,7 +251,7 @@ public partial class LadderCellEditViewModel : ObservableObject
             {
                 IsOutput = IsOutput,
                 Kind = kind,
-                Target = LadderXml.FormatWordAddress(dest),
+                Target = dest,
                 CmpOp = cmpOp,
                 CmpValue = cmpValue,
                 Operand = operandFormatted,
@@ -259,7 +271,7 @@ public partial class LadderCellEditViewModel : ObservableObject
                 ErrorText = valueError;
                 return;
             }
-            if (!LadderXml.TryValidateWordTarget(TargetText, out TargetRef wordTarget, out string wordError))
+            if (!TryValidateTargetRef(TargetText, needWord: true, out string wordTarget, out string wordError))
             {
                 ErrorText = wordError;
                 return;
@@ -268,14 +280,21 @@ public partial class LadderCellEditViewModel : ObservableObject
             {
                 IsOutput = IsOutput,
                 Kind = kind,
-                Target = LadderXml.FormatWordAddress(wordTarget),
+                Target = wordTarget,
                 CmpOp = cmpOp,
                 CmpValue = cmpValue,
             };
             RequestClose?.Invoke();
             return;
         }
-        if (!LadderXml.TryValidateBitTarget(TargetText, out TargetRef target, out string error))
+        if (IsEdgeKind && TargetText.Trim().Length == 0)
+        {
+            // 边沿触点地址留空：检测本触点上游能流的边沿，无需位地址
+            Result = new LadderCellEditModel { IsOutput = IsOutput, Kind = kind };
+            RequestClose?.Invoke();
+            return;
+        }
+        if (!TryValidateTargetRef(TargetText, needWord: false, out string target, out string error))
         {
             ErrorText = error;
             return;
@@ -284,7 +303,7 @@ public partial class LadderCellEditViewModel : ObservableObject
         {
             IsOutput = IsOutput,
             Kind = kind,
-            Target = LadderXml.FormatBitAddress(target),
+            Target = target,
             CmpOp = cmpOp,
             CmpValue = 0,
         };
@@ -303,5 +322,24 @@ public partial class LadderCellEditViewModel : ObservableObject
         value = 0;
         error = $"{field}无效：\"{text.Trim()}\"（应为 0~65535 整数或 0x 十六进制）";
         return false;
+    }
+
+    /// <summary>校验目标/操作数引用：$开头按当前集合变量声明查表（类型区须匹配 needWord），否则按面板记法地址解析；
+    /// 成功时 formatted 返回规范化文本（$变量名原样保留，地址统一面板记法）。</summary>
+    private bool TryValidateTargetRef(string text, bool needWord, out string formatted, out string error)
+    {
+        var variableMap = _variables?.ToDictionary(v => v.Name, StringComparer.Ordinal);
+        if (!LadderXml.TryValidateRef(text, needWord, variableMap, out string? variable, out TargetRef target, out error))
+        {
+            formatted = "";
+            return false;
+        }
+        formatted = variable is not null
+            ? LadderVariableName.ToRef(variable) // 引用展示统一加 $ 前缀
+            : needWord
+                ? LadderXml.FormatWordAddress(target)
+                : LadderXml.FormatBitAddress(target);
+        error = "";
+        return true;
     }
 }

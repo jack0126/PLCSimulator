@@ -10,8 +10,21 @@ public sealed class LadderProgramDto
 {
     /// <summary>集合名称。</summary>
     public string Name { get; set; } = "";
+    /// <summary>自定义变量声明列表。</summary>
+    public List<LadderVariableDto> Variables { get; set; } = new();
     /// <summary>梯级列表。</summary>
     public List<LadderRungDto> Rungs { get; set; } = new();
+}
+
+/// <summary>自定义变量传输对象（对应 <c>&lt;Variable&gt;</c> 元素）。</summary>
+public sealed class LadderVariableDto
+{
+    /// <summary>变量名（含 $ 前缀）。</summary>
+    public string Name { get; set; } = "";
+    /// <summary>所属区文本：X / Y / IR / HR。</summary>
+    public string Area { get; set; } = "";
+    /// <summary>变量说明（未填写为 null，保存时不写属性）。</summary>
+    public string? Description { get; set; }
 }
 
 /// <summary>梯级传输对象（对应 <c>&lt;Rung&gt;</c> 元素）。</summary>
@@ -19,10 +32,13 @@ public sealed class LadderRungDto
 {
     /// <summary>梯级是否启用。</summary>
     public bool Enabled { get; set; } = true;
-    /// <summary>触点列表（保留中间空槽占位，尾部连续空槽已裁剪）。</summary>
+    /// <summary>触点列表（仅含实际元件，空槽不序列化；载入时按序紧凑排列）。</summary>
     public List<LadderContactDto> Contacts { get; set; } = new();
     /// <summary>线圈输出；null 表示无输出。</summary>
     public LadderCoilDto? Output { get; set; }
+
+    /// <summary>梯级说明（未填写为 null，保存时不写属性）。</summary>
+    public string? Comment { get; set; }
 }
 
 /// <summary>触点传输对象（对应 <c>&lt;Contact&gt;</c> 元素）。</summary>
@@ -30,7 +46,7 @@ public sealed class LadderContactDto
 {
     /// <summary>no / nc / re / fe / cmp / inv / or</summary>
     public string Type { get; set; } = "";
-    /// <summary>目标地址面板记法（no/nc/re/fe/or 为 X/Y，cmp 为 IR/HR；inv 无地址）。</summary>
+    /// <summary>目标地址面板记法（no/nc/or 为 X/Y，cmp 为 IR/HR，inv 无地址；re/fe 可留空表示能流边沿）。</summary>
     public string Target { get; set; } = "";
 
     /// <summary>cmp 专用：eq / ne / gt / lt / ge / le</summary>
@@ -62,6 +78,7 @@ public sealed class LadderCoilDto
 public static class LadderXml
 {
     private const string ProgramElementName = "LadderProgram";
+    private const string VariableElementName = "Variable";
     private const string RungElementName = "Rung";
     private const string ContactElementName = "Contact";
     private const string OutputElementName = "Output";
@@ -112,6 +129,15 @@ public static class LadderXml
     {
         var errors = new List<string>();
         var dto = new LadderProgramDto { Name = (string?)el.Attribute("Name") ?? "" };
+        foreach (var variableEl in el.Elements(VariableElementName))
+        {
+            dto.Variables.Add(new LadderVariableDto
+            {
+                Name = (string?)variableEl.Attribute("Name") ?? "",
+                Area = (string?)variableEl.Attribute("Area") ?? "",
+                Description = (string?)variableEl.Attribute("Description"),
+            });
+        }
         foreach (var rungEl in el.Elements(RungElementName))
         {
             var (rungDto, rungErrors) = RungDtoFromXml(rungEl, dto.Rungs.Count);
@@ -124,7 +150,7 @@ public static class LadderXml
     private static (LadderRungDto Dto, List<string> Errors) RungDtoFromXml(XElement el, int rungIndex)
     {
         var errors = new List<string>();
-        var dto = new LadderRungDto();
+        var dto = new LadderRungDto { Comment = (string?)el.Attribute("Comment") };
         var enabledAttr = el.Attribute("Enabled");
         if (enabledAttr is not null)
         {
@@ -191,12 +217,27 @@ public static class LadderXml
     private static XElement ProgramToXml(LadderProgramDto dto)
     {
         var programEl = new XElement(ProgramElementName, new XAttribute("Name", dto.Name));
+        foreach (var variable in dto.Variables)
+        {
+            var variableEl = new XElement(VariableElementName,
+                new XAttribute("Name", variable.Name),
+                new XAttribute("Area", variable.Area));
+            if (!string.IsNullOrEmpty(variable.Description))
+            {
+                variableEl.Add(new XAttribute("Description", variable.Description));
+            }
+            programEl.Add(variableEl);
+        }
         foreach (var rung in dto.Rungs)
         {
             var rungEl = new XElement(RungElementName);
             if (!rung.Enabled)
             {
                 rungEl.Add(new XAttribute("Enabled", "false"));
+            }
+            if (!string.IsNullOrEmpty(rung.Comment))
+            {
+                rungEl.Add(new XAttribute("Comment", rung.Comment));
             }
             foreach (var c in rung.Contacts)
             {
@@ -240,13 +281,33 @@ public static class LadderXml
         return programEl;
     }
 
-    /// <summary>由 DTO 创建程序：逐梯级校验，错误以文本收集，不抛异常。</summary>
+    /// <summary>由 DTO 创建程序：先解析变量声明（名称/类型校验、重名跳过），再逐梯级校验，错误以文本收集，不抛异常。</summary>
     private static LadderProgram CreateProgram(LadderProgramDto dto, List<string> errors)
     {
         var program = new LadderProgram { Name = dto.Name };
+        foreach (var variableDto in dto.Variables)
+        {
+            if (!LadderVariableName.TryNormalizeDeclaration(variableDto.Name, out string name))
+            {
+                errors.Add($"变量 \"{variableDto.Name}\" 名称无效（应以字母开头，仅字母与数字），已跳过");
+                continue;
+            }
+            if (!LadderVariable.TryParseArea(variableDto.Area, out LadderVarArea area))
+            {
+                errors.Add($"变量 {name} 类型无效：\"{variableDto.Area}\"（应为 X / Y / IR / HR），已跳过");
+                continue;
+            }
+            if (program.Variables.Any(v => v.Name == name))
+            {
+                errors.Add($"变量 {name} 重复声明，已跳过");
+                continue;
+            }
+            program.Variables.Add(new LadderVariable { Name = name, Area = area, Description = variableDto.Description ?? "" });
+        }
+        var variables = program.Variables.ToDictionary(v => v.Name, StringComparer.Ordinal);
         for (int i = 0; i < dto.Rungs.Count; i++)
         {
-            var (rung, rungErrors) = CreateRung(dto.Rungs[i]);
+            var (rung, rungErrors) = CreateRung(dto.Rungs[i], variables);
             errors.AddRange(rungErrors.Select(e => $"梯级[{i}] {e}"));
             if (rung is not null)
             {
@@ -256,15 +317,16 @@ public static class LadderXml
         return program;
     }
 
-    /// <summary>由 DTO 创建梯级。校验错误以文本返回，不抛异常。</summary>
-    public static (LadderRung? Rung, List<string> Errors) CreateRung(LadderRungDto dto)
+    /// <summary>由 DTO 创建梯级。校验错误以文本返回，不抛异常。variables 为本集合的变量声明表（$引用查表校验类型区）。</summary>
+    public static (LadderRung? Rung, List<string> Errors) CreateRung(
+        LadderRungDto dto, IReadOnlyDictionary<string, LadderVariable>? variables = null)
     {
         var errors = new List<string>();
         if (dto.Contacts.Count > LadderRung.ContactSlots)
         {
             errors.Add($"触点数量 {dto.Contacts.Count} 超过上限 {LadderRung.ContactSlots}");
         }
-        var rung = new LadderRung { Enabled = dto.Enabled };
+        var rung = new LadderRung { Enabled = dto.Enabled, Comment = dto.Comment ?? "" };
         for (int s = 0; s < Math.Min(dto.Contacts.Count, LadderRung.ContactSlots); s++)
         {
             LadderContactDto c = dto.Contacts[s];
@@ -280,7 +342,7 @@ public static class LadderXml
             }
             if (kind == ContactKind.Inv)
             {
-                rung.Contacts[s] = new LadderContact(ContactKind.Inv, default);
+                rung.Contacts[s] = new LadderContact(ContactKind.Inv, null);
                 continue;
             }
             if (isCmp)
@@ -295,20 +357,30 @@ public static class LadderXml
                     errors.Add($"触点[{s}] 比较常量 {c.Value} 超出范围（0~65535）");
                     continue;
                 }
-                if (!TryValidateWordTarget(c.Target, out TargetRef wordTarget, out string wordError))
+                if (!TryValidateRef(c.Target, needWord: true, variables, out string? cmpVariable, out TargetRef wordTarget, out string wordError))
                 {
                     errors.Add($"触点[{s}] {wordError}");
                     continue;
                 }
-                rung.Contacts[s] = new LadderContact(kind, wordTarget, op, c.Value);
+                rung.Contacts[s] = cmpVariable is not null
+                    ? new LadderContact(kind, null, op, c.Value, cmpVariable)
+                    : new LadderContact(kind, wordTarget, op, c.Value);
                 continue;
             }
-            if (!TryValidateBitTarget(c.Target, out TargetRef target, out string targetError))
+            if (kind is ContactKind.Re or ContactKind.Fe && string.IsNullOrWhiteSpace(c.Target))
+            {
+                // 边沿触点地址留空：检测本触点上游能流的边沿，无需位地址
+                rung.Contacts[s] = new LadderContact(kind, null);
+                continue;
+            }
+            if (!TryValidateRef(c.Target, needWord: false, variables, out string? variable, out TargetRef target, out string targetError))
             {
                 errors.Add($"触点[{s}] {targetError}");
                 continue;
             }
-            rung.Contacts[s] = new LadderContact(kind, target);
+            rung.Contacts[s] = variable is not null
+                ? new LadderContact(kind, null, Variable: variable)
+                : new LadderContact(kind, target);
         }
         if (dto.Output is { } output && !string.IsNullOrWhiteSpace(output.Type))
         {
@@ -318,19 +390,21 @@ public static class LadderXml
             }
             else if (kind.IsWordOp())
             {
-                if (!TryValidateWordTarget(output.Target, out TargetRef wordTarget, out string wordError))
+                if (!TryValidateRef(output.Target, needWord: true, variables, out string? destVariable, out TargetRef wordTarget, out string wordError))
                 {
                     errors.Add($"线圈 {wordError}");
                 }
                 else if (!string.IsNullOrWhiteSpace(output.Operand))
                 {
-                    if (!TryValidateWordTarget(output.Operand, out TargetRef regOperand, out string operandError))
+                    if (!TryValidateRef(output.Operand, needWord: true, variables, out string? operandVariable, out TargetRef regOperand, out string operandError))
                     {
                         errors.Add($"线圈操作数 {operandError}");
                     }
                     else
                     {
-                        rung.Output = new LadderCoil(kind, wordTarget, 0, regOperand);
+                        rung.Output = operandVariable is not null
+                            ? new LadderCoil(kind, wordTarget, 0, null, destVariable, operandVariable)
+                            : new LadderCoil(kind, wordTarget, 0, regOperand, destVariable);
                     }
                 }
                 else if (output.Value is < 0 or > 65535)
@@ -339,16 +413,18 @@ public static class LadderXml
                 }
                 else
                 {
-                    rung.Output = new LadderCoil(kind, wordTarget, output.Value);
+                    rung.Output = new LadderCoil(kind, wordTarget, output.Value, null, destVariable);
                 }
             }
-            else if (!TryValidateBitTarget(output.Target, out TargetRef target, out string targetError))
+            else if (!TryValidateRef(output.Target, needWord: false, variables, out string? bitVariable, out TargetRef target, out string targetError))
             {
                 errors.Add($"线圈 {targetError}");
             }
             else
             {
-                rung.Output = new LadderCoil(kind, target);
+                rung.Output = bitVariable is not null
+                    ? new LadderCoil(kind, default, 0, null, bitVariable)
+                    : new LadderCoil(kind, target);
             }
         }
         return (errors.Count == 0 ? rung : null, errors);
@@ -418,6 +494,43 @@ public static class LadderXml
         _ => "le",
     };
 
+    /// <summary>校验触点/线圈目标引用：$开头按变量名查声明表（类型区须匹配 needWord）；否则按面板记法地址解析。
+    /// 命中变量时 variableName 返回 $名、target 为 default（引擎启动时分配并回写真实地址）。</summary>
+    public static bool TryValidateRef(
+        string? text, bool needWord, IReadOnlyDictionary<string, LadderVariable>? variables,
+        out string? variableName, out TargetRef target, out string error)
+    {
+        variableName = null;
+        target = default;
+        string trimmed = text?.Trim() ?? "";
+        if (trimmed.StartsWith('$'))
+        {
+            if (!LadderVariableName.TryNormalize(trimmed, out string name))
+            {
+                error = $"变量名无效：\"{trimmed}\"（引用应写作 $变量名：$ 去掉后即为声明的变量名，以字母开头，仅字母与数字）";
+                return false;
+            }
+            // 查表与模型记录均使用裸名（$ 仅是引用记法）
+            if (variables is null || !variables.TryGetValue(name[1..], out LadderVariable? variable))
+            {
+                error = $"变量 {name} 未在集合中声明（请先在集合的变量定义中声明）";
+                return false;
+            }
+            if (variable.IsWordArea != needWord)
+            {
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
+                return false;
+            }
+            variableName = name[1..];
+            error = "";
+            return true;
+        }
+        bool ok = needWord
+            ? TryValidateWordTarget(text, out target, out error)
+            : TryValidateBitTarget(text, out target, out error);
+        return ok;
+    }
+
     /// <summary>校验寄存器区地址引用（IR00 / HR00，且不超过 Modbus 地址空间）。</summary>
     public static bool TryValidateWordTarget(string? text, out TargetRef target, out string error)
     {
@@ -462,58 +575,66 @@ public static class LadderXml
         return true;
     }
 
-    /// <summary>模型 → DTO：裁剪梯级尾部连续空槽（中间空槽保留占位），地址统一格式化为面板记法。</summary>
+    /// <summary>模型 → DTO：空槽不序列化（引擎中空槽直通，载入后触点按序紧凑排列，电路逻辑不变），地址统一格式化为面板记法；$变量引用原样写 Target/Operand。</summary>
     public static LadderProgramDto ToDto(LadderProgram program)
     {
         var dto = new LadderProgramDto { Name = program.Name };
+        foreach (var variable in program.Variables)
+        {
+            dto.Variables.Add(new LadderVariableDto
+            {
+                Name = variable.Name,
+                Area = LadderVariable.AreaText(variable.Area),
+                Description = string.IsNullOrEmpty(variable.Description) ? null : variable.Description,
+            });
+        }
         foreach (var rung in program.Rungs)
         {
-            var rungDto = new LadderRungDto { Enabled = rung.Enabled };
-            // 保留空槽占位以维持布局，仅裁掉尾部连续空槽
-            int lastUsed = -1;
+            var rungDto = new LadderRungDto
+            {
+                Enabled = rung.Enabled,
+                Comment = string.IsNullOrEmpty(rung.Comment) ? null : rung.Comment,
+            };
+            // 空槽不输出 <Contact> 元素；解析端仍兼容旧文件中的 <Contact Type="" /> 空占位
             for (int s = 0; s < rung.Contacts.Length; s++)
             {
-                if (rung.Contacts[s] is { Kind: not ContactKind.None })
+                if (rung.Contacts[s] is not { } c || c.Kind == ContactKind.None)
                 {
-                    lastUsed = s;
+                    continue;
                 }
-            }
-            for (int s = 0; s <= lastUsed; s++)
-            {
-                if (rung.Contacts[s] is { } c && c.Kind != ContactKind.None)
+                rungDto.Contacts.Add(c.Kind switch
                 {
-                    rungDto.Contacts.Add(c.Kind switch
+                    ContactKind.Cmp => new LadderContactDto
                     {
-                        ContactKind.Cmp => new LadderContactDto
-                        {
-                            Type = LadderKinds.Cmp,
-                            Target = FormatWordAddress(c.Target),
-                            Op = OpToText(c.Op),
-                            Value = c.CompareValue,
-                        },
-                        ContactKind.Inv => new LadderContactDto { Type = LadderKinds.Inv },
-                        _ => new LadderContactDto
-                        {
-                            Type = LadderKinds.ContactText(c.Kind),
-                            Target = FormatBitAddress(c.Target),
-                        },
-                    });
-                }
-                else
-                {
-                    rungDto.Contacts.Add(new LadderContactDto { Type = "" });
-                }
+                        Type = LadderKinds.Cmp,
+                        Target = c.Variable is { } cmpVar ? LadderVariableName.ToRef(cmpVar) : FormatWordAddress(c.Target!.Value),
+                        Op = OpToText(c.Op),
+                        Value = c.CompareValue,
+                    },
+                    ContactKind.Inv => new LadderContactDto { Type = LadderKinds.Inv },
+                    _ => new LadderContactDto
+                    {
+                        Type = LadderKinds.ContactText(c.Kind),
+                        Target = c.Variable is { } bitVar ? LadderVariableName.ToRef(bitVar) : (c.Target is { } t ? FormatBitAddress(t) : ""),
+                    },
+                });
             }
             if (rung.Output is { } output && output.Kind != CoilKind.None)
             {
                 var coilDto = new LadderCoilDto
                 {
                     Type = LadderKinds.CoilText(output.Kind),
-                    Target = output.Kind.IsWordOp() ? FormatWordAddress(output.Target) : FormatBitAddress(output.Target),
+                    Target = output.Variable is { } destVar
+                        ? LadderVariableName.ToRef(destVar)
+                        : output.Kind.IsWordOp() ? FormatWordAddress(output.Target) : FormatBitAddress(output.Target),
                 };
                 if (output.Kind.IsWordOp())
                 {
-                    if (output.RegisterOperand is { } reg)
+                    if (output.OperandVariable is { } opVariable)
+                    {
+                        coilDto.Operand = LadderVariableName.ToRef(opVariable);
+                    }
+                    else if (output.RegisterOperand is { } reg)
                     {
                         coilDto.Operand = FormatWordAddress(reg);
                     }

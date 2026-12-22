@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:PLCSimulator.App.ViewModels"
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
         Title="PLCSimulator"
-        Height="728" Width="1152"
+        Height="736" Width="1152"
         ResizeMode="CanMinimize"
         Background="{DynamicResource WindowBg}" TextOptions.TextFormattingMode="Ideal">
     <Window.Resources>
@@ -217,17 +217,23 @@
                                 <CheckBox Style="{StaticResource LogCheck}" Content="暂停" IsChecked="{Binding CommLog.IsLogPaused}" Margin="16,0,0,0"/>
                                 <CheckBox Style="{StaticResource LogCheck}" Content="RX" IsChecked="{Binding CommLog.ShowRx}"/>
                                 <CheckBox Style="{StaticResource LogCheck}" Content="TX" IsChecked="{Binding CommLog.ShowTx}"/>
-                                <Button Command="{Binding CommLog.ClearLogCommand}"
-                                        Padding="12,3" Margin="16,0,0,0" MinWidth="0">
+                                <Button Command="{Binding CommLog.ClearLogCommand}" Style="{StaticResource FlatButton}"
+                                        BorderThickness="0" Background="Transparent"
+                                        Height="26" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        ToolTip="清空通讯日志">
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
                                         <TextBlock Text=" 清空" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <Button Command="{Binding McpLog.ClearLogsCommand}"
-                                    Padding="12,3" Margin="16,0,0,0" MinWidth="0"
-                                    Visibility="{Binding ShowMcpLog, Converter={StaticResource BoolToVis}}">
+                            <Button Command="{Binding McpLog.ClearLogsCommand}" Style="{StaticResource FlatButton}"
+                                    BorderThickness="0" Background="Transparent"
+                                    Height="26" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    Visibility="{Binding ShowMcpLog, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="清空MCP日志">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
                                     <TextBlock Text=" 清空" VerticalAlignment="Center"/>

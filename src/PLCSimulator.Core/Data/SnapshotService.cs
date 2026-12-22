@@ -2,26 +2,17 @@ using System.Text.Json;
 
 namespace PLCSimulator.Core.Data;
 
-/// <summary>快照稀疏条目：区地址与值（位区 0/1，字区实际值；仅记录非零项）。</summary>
-public sealed class SparseEntry
-{
-    /// <summary>数据区内地址。</summary>
-    public int Address { get; set; }
-    /// <summary>点位值。</summary>
-    public int Value { get; set; }
-}
-
-/// <summary>PLC 快照：四区非零值（稀疏）。</summary>
+/// <summary>PLC 快照：四区非零值（稀疏）。每个条目为 [地址, 值] 数组对（位区 0/1，字区实际值；仅记录非零项）。</summary>
 public sealed class PlcSnapshotDto
 {
     /// <summary>线圈（0x）区非零条目。</summary>
-    public List<SparseEntry> Coils { get; set; } = new();
+    public List<int[]> Coils { get; set; } = new();
     /// <summary>离散输入（1x）区非零条目。</summary>
-    public List<SparseEntry> DiscreteInputs { get; set; } = new();
+    public List<int[]> DiscreteInputs { get; set; } = new();
     /// <summary>输入寄存器（3x）区非零条目。</summary>
-    public List<SparseEntry> InputRegisters { get; set; } = new();
+    public List<int[]> InputRegisters { get; set; } = new();
     /// <summary>保持寄存器（4x）区非零条目。</summary>
-    public List<SparseEntry> HoldingRegisters { get; set; } = new();
+    public List<int[]> HoldingRegisters { get; set; } = new();
 }
 
 /// <summary>快照持久化：保存/恢复四区值。校验错误以文本返回调用方。</summary>
@@ -74,52 +65,52 @@ public static class SnapshotService
         return errors;
     }
 
-    private static List<SparseEntry> CaptureBits(bool[] bits)
+    private static List<int[]> CaptureBits(bool[] bits)
     {
-        var entries = new List<SparseEntry>();
+        var entries = new List<int[]>();
         for (int i = 0; i < bits.Length; i++)
         {
             if (bits[i])
             {
-                entries.Add(new SparseEntry { Address = i, Value = 1 });
+                entries.Add([i, 1]);
             }
         }
         return entries;
     }
 
-    private static List<SparseEntry> CaptureWords(ushort[] words)
+    private static List<int[]> CaptureWords(ushort[] words)
     {
-        var entries = new List<SparseEntry>();
+        var entries = new List<int[]>();
         for (int i = 0; i < words.Length; i++)
         {
             if (words[i] != 0)
             {
-                entries.Add(new SparseEntry { Address = i, Value = words[i] });
+                entries.Add([i, words[i]]);
             }
         }
         return entries;
     }
 
-    private static void WriteBits(PlcDataStore store, List<SparseEntry> entries, int areaSize,
+    private static void WriteBits(PlcDataStore store, List<int[]> entries, int areaSize,
         Action<int, bool> write)
     {
         foreach (var entry in entries)
         {
-            if (entry.Address >= 0 && entry.Address < areaSize)
+            if (entry is not null && entry.Length >= 2 && entry[0] >= 0 && entry[0] < areaSize)
             {
-                write(entry.Address, entry.Value != 0);
+                write(entry[0], entry[1] != 0);
             }
         }
     }
 
-    private static void WriteWords(PlcDataStore store, List<SparseEntry> entries, int areaSize,
+    private static void WriteWords(PlcDataStore store, List<int[]> entries, int areaSize,
         Action<int, ushort> write)
     {
         foreach (var entry in entries)
         {
-            if (entry.Address >= 0 && entry.Address < areaSize)
+            if (entry is not null && entry.Length >= 2 && entry[0] >= 0 && entry[0] < areaSize)
             {
-                write(entry.Address, (ushort)Math.Clamp(entry.Value, 0, 65535));
+                write(entry[0], (ushort)Math.Clamp(entry[1], 0, 65535));
             }
         }
     }

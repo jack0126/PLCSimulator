@@ -51,6 +51,10 @@ public partial class LadderCellViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLit;
 
+    /// <summary>元件拖拽中是否悬停在本格上（仅空格作为合法落点时为 true，用于落点高亮）。</summary>
+    [ObservableProperty]
+    private bool _isDragOver;
+
     /// <summary>打开本槽单元格编辑对话框（经父 VM 统一处理校验与回写）。</summary>
     public RelayCommand EditCommand { get; }
 
