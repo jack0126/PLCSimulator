@@ -227,10 +227,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     [ObservableProperty]
     private FloatWordOrder _floatWordOrder = FloatWordOrder.CDAB;
 
-    /// <summary>地址显示是否按 1 基（PLC 惯例）；false 则显示 Modbus 0 基地址。</summary>
-    [ObservableProperty]
-    private bool _oneBasedAddress = true;
-
     /// <summary>UI 定时器（200ms）调用。</summary>
     public void Tick()
     {
@@ -239,7 +235,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         Ladder.Refresh();
         foreach (var area in Areas)
         {
-            area.Refresh(FloatWordOrder, OneBasedAddress);
+            area.Refresh(FloatWordOrder);
         }
 
         if (_server is not null || Rtu.IsRunning)

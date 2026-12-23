@@ -159,6 +159,22 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
+                <!-- 运行状态点：与主窗口状态栏圆点同语义，弹出到独立窗口时仍可辨识运行状态 -->
+                <Ellipse Width="9" Height="9" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Margin="14,14,0,0" Grid.ColumnSpan="3"
+                         ToolTip="服务运行状态（与主窗口状态栏一致）">
+                    <Ellipse.Style>
+                        <Style TargetType="Ellipse">
+                            <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding DataContext.IsAnyRunning, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                    <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Ellipse.Style>
+                </Ellipse>
+
                 <!-- 左侧接线端子 -->
                 <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                     <StackPanel Orientation="Vertical" VerticalAlignment="Center">

@@ -12,7 +12,6 @@ namespace PLCSimulator.App.ViewModels;
 /// 行数据读取由子类实现 RefreshRows（容量在 PlcDataStore 中固定，构造期快照一次即可，避免构造期虚分派）。</summary>
 public abstract partial class RegisterAreaViewModel : ObservableObject
 {
-    private bool _oneBased = true;
     private readonly IAddressLockProvider? _lockProvider;
     private readonly IStatusReporter? _reporter;
 
@@ -54,7 +53,7 @@ public abstract partial class RegisterAreaViewModel : ObservableObject
     /// <summary>每页行数。</summary>
     public int PageSize { get; private set; } = DefaultPageSize;
 
-    /// <summary>基地址输入（按表格「地址」列口径，随 1 基显示开关联动换算）。</summary>
+    /// <summary>基地址输入（按表格「地址」列口径）。</summary>
     [ObservableProperty]
     private string _startAddressText = "0";
 
@@ -65,22 +64,22 @@ public abstract partial class RegisterAreaViewModel : ObservableObject
     /// <summary>本数据区容量（分页钳位上界，子类构造时传入）。</summary>
     protected int AreaSize { get; }
 
-    /// <summary>1 基显示时该区的显示基地址（16 进制前缀，子类构造时传入：0x/1x/3x/4x → 0x0000/0x10000/0x30000/0x40000）。</summary>
+    /// <summary>该区的显示基地址（16 进制前缀，子类构造时传入：0x/1x/3x/4x → 0x0000/0x10000/0x30000/0x40000）。</summary>
     protected int AreaBaseDisplay { get; }
 
     /// <summary>
-    /// 可显示的最大数据区索引。16 进制前缀记法上限为「前缀基址 + 0xFFFF」（0x/1x/3x/4x 区即 FFFF/1FFFF/3FFFF/4FFFF），
-    /// 1 基显示时末行整体加 1 会溢出到下一区前缀（如 3x 区索引 0xFFFF 显示 40000，与 4x 前缀冲突），故上限取 0xFFFE；
-    /// 0 基显示时末行恰为基址 + 0xFFFF，全区可显示。
+    /// 可显示的最大数据区索引。固定 1 基 16 进制前缀记法（显示 = 区前缀基址 + 偏移 + 1），
+    /// 末行整体加 1 会溢出到下一区前缀（如 3x 区索引 0xFFFF 显示 40000，与 4x 前缀冲突），故上限取 0xFFFE。
     /// </summary>
-    private int MaxRowIndex => Math.Min(AreaSize - 1, 0xFFFF - (_oneBased ? 1 : 0));
+    private int MaxRowIndex => Math.Min(AreaSize - 1, 0xFFFE);
 
     /// <summary>刷新当前分页窗口内的行数据：位区读布尔值，寄存器区读寄存器值（含浮点视图所需的额外一行）。</summary>
     protected abstract void RefreshRows(FloatWordOrder order);
 
-    /// <summary>数据区偏移 → 表格显示地址（16 进制文本，前缀 + 4 位十六进制恰好覆盖 65536 个点位；1 基显示时整体加 1）。</summary>
+    /// <summary>数据区偏移 → 表格显示地址（固定 1 基，16 进制文本：区前缀 + 4 位十六进制恰好覆盖 65536 个点位；
+    /// 固定 5 位宽度补零：0x 区前缀为 0，不补零会把 00001 显示成 1，看起来像十进制）。</summary>
     private string DisplayAddress(int storeIndex) =>
-        (AreaBaseDisplay + storeIndex + (_oneBased ? 1 : 0)).ToString("X");
+        (AreaBaseDisplay + storeIndex + 1).ToString("X5");
 
     /// <summary>应用分页命令（回车/跳转按钮）：同 <see cref="CommitPageInput"/>，但无论有无变化都上报结果。</summary>
     [RelayCommand]
@@ -137,7 +136,7 @@ public abstract partial class RegisterAreaViewModel : ObservableObject
     /// 返回窗口是否发生变化。</summary>
     private bool ApplyPageWindow(int displayStart, int pageSize)
     {
-        int start = Math.Clamp(displayStart - AreaBaseDisplay - (_oneBased ? 1 : 0), 0, MaxRowIndex);
+        int start = Math.Clamp(displayStart - AreaBaseDisplay - 1, 0, MaxRowIndex);
         pageSize = Math.Clamp(pageSize, 1, MaxRowIndex + 1);
         if (start == StartIndex && pageSize == PageSize)
         {
@@ -182,24 +181,9 @@ public abstract partial class RegisterAreaViewModel : ObservableObject
         }
     }
 
-    /// <summary>轮询刷新入口：处理 1 基显示切换后委托子类读取当前窗口行数据。</summary>
-    public void Refresh(FloatWordOrder order, bool oneBased)
+    /// <summary>轮询刷新入口：委托子类读取当前窗口行数据。</summary>
+    public void Refresh(FloatWordOrder order)
     {
-        if (oneBased != _oneBased)
-        {
-            // 1 基显示开关切换后，可显示上限随记法变化（1 基时末行溢出下一区前缀不可显示），
-            // 窗口整体收口到「起点 ≤ 上限-页大小」保证整窗可见，输入框按新口径回显
-            _oneBased = oneBased;
-            int maxStart = Math.Max(0, MaxRowIndex + 1 - PageSize);
-            if (StartIndex > maxStart || PageSize > MaxRowIndex + 1)
-            {
-                PageSize = Math.Min(PageSize, MaxRowIndex + 1);
-                StartIndex = Math.Clamp(StartIndex, 0, Math.Max(0, MaxRowIndex + 1 - PageSize));
-                RebuildRows();
-            }
-            StartAddressText = DisplayAddress(StartIndex);
-        }
-
         if (Rows.Count == 0)
         {
             return;

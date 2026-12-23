@@ -296,16 +296,16 @@
             <TabItem Header="MCP服务">
                 <views:McpView DataContext="{Binding Mcp}"/>
             </TabItem>
-            <TabItem Header="线圈">
-                <views:CoilsView DataContext="{Binding Coils}"/>
-            </TabItem>
-            <TabItem Header="离散输入">
+            <TabItem Header="离散输入(1x)">
                 <views:DiscreteInputsView DataContext="{Binding DiscreteInputs}"/>
             </TabItem>
-            <TabItem Header="输入寄存器">
+            <TabItem Header="线圈(0x)">
+                <views:CoilsView DataContext="{Binding Coils}"/>
+            </TabItem>
+            <TabItem Header="输入寄存器(3x)">
                 <views:InputRegistersView DataContext="{Binding InputRegisters}"/>
             </TabItem>
-            <TabItem Header="保持寄存器">
+            <TabItem Header="保持寄存器(4x)">
                 <views:HoldingRegistersView DataContext="{Binding HoldingRegisters}"/>
             </TabItem>
         </TabControl>

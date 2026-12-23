@@ -93,7 +93,7 @@ public partial class RegisterRow : ObservableObject
     /// <summary>DataGrid 编辑进行中，轮询暂停覆盖该行，避免编辑被外部刷新打断。</summary>
     public bool IsEditing { get; set; }
 
-    /// <summary>地址列显示文本（16 进制，由轮询方按 1 基/0 基开关换算后经 Refresh 写入）。</summary>
+    /// <summary>地址列显示文本（固定 1 基 16 进制 5 位记法，由轮询方经 Refresh 写入）。</summary>
     public string AddressText
     {
         get => _addressText;

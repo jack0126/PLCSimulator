@@ -232,8 +232,6 @@
                         <TextBlock Style="{StaticResource FieldLabel}" Text="浮点字序"/>
                         <ComboBox Grid.Column="1" ItemsSource="{Binding FloatWordOrders}" SelectedItem="{Binding FloatWordOrder}"/>
                     </Grid>
-                    <CheckBox Content="地址 1 基显示（16 进制 40001）" IsChecked="{Binding OneBasedAddress}"
-                              Margin="0,12,0,0"/>
                 </StackPanel>
             </Border>
         </StackPanel>
