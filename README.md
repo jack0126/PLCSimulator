@@ -178,7 +178,7 @@ PLCSimulator.slnx
 
 ## 📖 文档
 
-详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.7，对应实现 v1.0.1）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
+详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.7，对应实现 v1.0.2）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
 
 ## 📄 许可证
 
