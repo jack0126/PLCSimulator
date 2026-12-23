@@ -33,10 +33,6 @@
 
 ![MCP 服务页](assets/mcp-tab.png)
 
-***MCP 服务页聊天演示***
-
-![McpChatDemo](assets/mcp-chat-demo.png)
-
 ## 🚀 快速开始
 
 ### 环境要求
@@ -104,6 +100,10 @@ MCP 工具列表：
 ```bash
 dotnet run --project McpChatDemo
 ```
+
+**MCP 服务页聊天演示**
+
+![McpChatDemo](assets/mcp-chat-demo.png)
 
 ### 模拟量仿真（输入寄存器 3x / 保持寄存器 4x）
 
