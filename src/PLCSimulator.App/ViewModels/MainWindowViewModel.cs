@@ -268,6 +268,12 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
 
     private async Task StartAsync()
     {
+        // 启用梯形图时先做连通性预检：存在连不通的路线即取消整个启动（TCP/RTU/MCP 均不启动）并列出原因；
+        // 预检是启动路径的唯一校验入口，下方 StartWithServer 按 connectivityPrechecked 跳过引擎内重复校验
+        if (LadderEnabled && Ladder.PrecheckConnectivity())
+        {
+            return;
+        }
         if (!int.TryParse(PortText.Trim(), out int port) || port is < 1 or > 65535)
         {
             HintText = "TCP 端口无效（1~65535）";
@@ -305,10 +311,10 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         IsRunning = true;
         StatusText = BuildStatus();
 
-        // 启用梯形图时同步启动扫描引擎（无梯级时静默跳过）
+        // 启用梯形图时同步启动扫描引擎（无梯级时静默跳过）；连通性已由启动入口预检，跳过引擎内重复校验
         if (LadderEnabled)
         {
-            Ladder.StartWithServer();
+            Ladder.StartWithServer(connectivityPrechecked: true);
         }
 
         // 启用 MCP 服务时同步启动；失败仅提示，不阻断 TCP（与 RTU 同语义）

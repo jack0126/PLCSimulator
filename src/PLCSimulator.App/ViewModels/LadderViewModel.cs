@@ -79,6 +79,7 @@ public partial class LadderViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(AddRungCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteRungCommand))]
     [NotifyCanExecuteChangedFor(nameof(LoadXmlCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewCollectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCollectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveRungCommand))]
@@ -223,6 +224,7 @@ public partial class LadderViewModel : ObservableObject
             Rungs.Add(new LadderRungViewModel(this, rung));
         }
         Renumber();
+        RefreshWires();
         SelectedRung = Rungs.FirstOrDefault();
     }
 
@@ -286,6 +288,7 @@ public partial class LadderViewModel : ObservableObject
         Rungs.Add(rung);
         SelectedRung = rung;
         Renumber();
+        RefreshWires();
         RequestPersist();
     }
 
@@ -304,6 +307,7 @@ public partial class LadderViewModel : ObservableObject
         SelectedCollection.Model.Rungs.RemoveAt(from);
         SelectedCollection.Model.Rungs.Insert(to, rung.Model);
         SelectedRung = rung;
+        RefreshWires();
     }
 
     /// <summary>拖拽结束命令：统一重排梯级编号并落盘。</summary>
@@ -314,7 +318,9 @@ public partial class LadderViewModel : ObservableObject
         RequestPersist();
     }
 
-    /// <summary>拖拽移动元件：源格内容平移到空目标格（原格清空，不与已有元件交换），回写两行模型并落盘。</summary>
+    /// <summary>拖拽移动元件：源格内容平移到空目标格（原格清空，不与已有元件交换），回写两行模型并标记未保存；
+    /// 源为并联连线格时改走 <see cref="MoveWire"/>（连线格 Kind 为空，平移 Kind 无效）。
+    /// 编辑过程不做连通性检查，违规路线由“启动/保存”前校验统一拦截。</summary>
     [RelayCommand(CanExecute = nameof(CanEditStructure))]
     private void MoveCell(CellMove move)
     {
@@ -322,6 +328,11 @@ public partial class LadderViewModel : ObservableObject
         if (src is null || dst is null || ReferenceEquals(src, dst)
             || src.IsOutput || dst.IsOutput || !dst.IsEmpty)
         {
+            return;
+        }
+        if (src.IsWire)
+        {
+            MoveWire(src, dst);
             return;
         }
         dst.Kind = src.Kind;
@@ -339,6 +350,19 @@ public partial class LadderViewModel : ObservableObject
         RequestPersist();
     }
 
+    /// <summary>拖拽移动并联连线格：把源列的连线形态平移到空目标格（源列清除）。
+    /// 编辑过程不做连通性检查（竖链断开、落入断开区等由“启动/保存”前校验统一拦截）。</summary>
+    private void MoveWire(LadderCellViewModel src, LadderCellViewModel dst)
+    {
+        WireKind kind = src.Rung.Model.Wires[src.Slot];
+        src.Rung.Model.Wires[src.Slot] = WireKind.None;
+        dst.Rung.Model.Wires[dst.Slot] = kind;
+        ApplyRung(src.Rung);
+        ApplyRung(dst.Rung);
+        RefreshWires();
+        RequestPersist();
+    }
+
     [RelayCommand(CanExecute = nameof(CanEditStructure))]
     private void DeleteRung()
     {
@@ -351,6 +375,7 @@ public partial class LadderViewModel : ObservableObject
         Rungs.Remove(SelectedRung);
         SelectedRung = Rungs.LastOrDefault();
         Renumber();
+        RefreshWires();
         RequestPersist();
     }
 
@@ -395,9 +420,87 @@ public partial class LadderViewModel : ObservableObject
         SelectedCollection = Collections.FirstOrDefault();
     }
 
-    /// <summary>持久化单个集合到 Ladders\&lt;集合名&gt;.xml（点击"保存"按钮时调用）；重命名时先写新文件再删旧文件（文件名比较大小写不敏感，对齐 Windows 文件系统）。返回是否保存成功。</summary>
+    /// <summary>重新载入：把当前选中集合从其已保存的文件（Ladders\&lt;已保存名&gt;.xml）重新读入，
+    /// 丢弃全部未保存修改（含未保存的改名，集合名一并恢复为文件名）；引擎运行中不可用。</summary>
+    [RelayCommand(CanExecute = nameof(CanEditStructure))]
+    private void Reload()
+    {
+        if (SelectedCollection is not { } item)
+        {
+            _reporter.Report("请先选中要重新载入的梯形图集合");
+            return;
+        }
+        if (item.SavedName is not { } fileName)
+        {
+            _reporter.Report($"集合「{item.Name}」尚未保存到文件，无法重新载入");
+            return;
+        }
+        if (item.IsDirty
+            && !_dialogs.Confirm(
+                $"集合「{item.Name}」有未保存的修改，重新载入将丢弃这些修改并恢复为文件 {fileName}.xml 的内容，是否继续？",
+                "重新载入",
+                ConfirmKind.Warning))
+        {
+            _reporter.Report("已取消重新载入，现有梯形图保持不变");
+            return;
+        }
+        string path = Path.Combine(LadderStore.Folder, fileName + ".xml");
+        LadderProgram program;
+        try
+        {
+            (program, List<string> errors) = LadderXml.Parse(File.ReadAllText(path));
+            if (program.Rungs.Count == 0 && errors.Count > 0)
+            {
+                _reporter.Report("重新载入失败，现有梯形图保持不变：\n" + string.Join("\n", errors));
+                return;
+            }
+            if (errors.Count > 0)
+            {
+                _reporter.Report($"梯形图文件 {fileName}.xml 有 {errors.Count} 个问题（第一条：{errors[0]}）");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException)
+        {
+            _reporter.Report($"读取文件 {path} 失败：{ex.Message}");
+            return;
+        }
+        // 原地替换模型内容，保持引擎持有的 LadderProgram 引用有效（与载入 XML 同策略）
+        LadderProgram current = item.Model;
+        current.Rungs.Clear();
+        current.Rungs.AddRange(program.Rungs);
+        current.Variables.Clear();
+        current.Variables.AddRange(program.Variables);
+        // 改名会经 OnNameChanged 触发 MarkDirty，故须先赋值再复位未保存标记
+        item.Name = fileName;
+        RebuildRungs();
+        RebuildVariables();
+        item.IsDirty = false;
+        _reporter.Report($"已从 {path} 重新载入集合「{item.Name}」（{current.Rungs.Count} 个梯级 / {current.Variables.Count} 个变量）");
+    }
+
+    /// <summary>连通性校验失败的统一取消处理：弹窗逐条列出原因并报告取消摘要，返回是否已取消。
+    /// 保存/导出/启动预检各入口共用，保证提示格式一致。</summary>
+    private bool AlertConnectivityCancelled(string subject, string action, IReadOnlyList<string> errors)
+    {
+        if (errors.Count == 0)
+        {
+            return false;
+        }
+        string message = $"{subject}存在连不通的路线，已取消{action}";
+        _dialogs.Alert(message + "：\n" + string.Join("\n", errors), action, ConfirmKind.Warning);
+        _reporter.Report(message);
+        return true;
+    }
+
+    /// <summary>持久化单个集合到 Ladders\&lt;集合名&gt;.xml（点击"保存"按钮时调用）；保存前先做连通性校验，
+    /// 存在连不通的路线即取消保存并弹窗列出原因；重命名时先写新文件再删旧文件（文件名比较大小写不敏感，
+    /// 对齐 Windows 文件系统）。返回是否保存成功。</summary>
     private bool Persist(LadderCollectionViewModel item)
     {
+        if (AlertConnectivityCancelled($"集合「{item.Name}」", "保存", LadderConnectivity.Validate(item.Model)))
+        {
+            return false;
+        }
         string? fileName = LadderStore.ToFileName(item.Name) ?? item.SavedName;
         if (fileName is null)
         {
@@ -483,16 +586,39 @@ public partial class LadderViewModel : ObservableObject
     /// <summary>添加变量要求：非运行期且底部变量定义区处于展开状态。</summary>
     private bool CanAddVariable() => CanEditStructure() && IsVariablesOpen;
 
-    /// <summary>主窗口“启动”联动调用：随 TCP 服务同步启动扫描，全部集合参与；启动时先分配变量地址并解析 $引用
-    /// （无法解析的梯级自动停用并以文本返回），无梯级时静默跳过。</summary>
-    public void StartWithServer()
+    /// <summary>主窗口“启动”前连通性预检：存在连不通的路线时统一弹窗并报告取消，返回是否已取消。</summary>
+    public bool PrecheckConnectivity()
+        => AlertConnectivityCancelled("梯形图", "启动", ValidateConnectivity());
+
+    /// <summary>全部集合的连通性校验：返回连不通的路线描述列表，空 = 通过。</summary>
+    private List<string> ValidateConnectivity()
+    {
+        var errors = new List<string>();
+        foreach (LadderProgram program in _programs)
+        {
+            errors.AddRange(LadderConnectivity.Validate(program));
+        }
+        return errors;
+    }
+
+    /// <summary>主窗口“启动”联动调用：随 TCP 服务同步启动扫描，全部集合参与；connectivityPrechecked 为 true 时
+    /// 信任调用方刚做过连通性预检、跳过引擎内重复校验（主窗口启动路径专用），否则引擎先做连通性校验，
+    /// 存在连不通的路线即取消启动并弹窗列出原因；通过后分配变量地址并解析 $引用（无法解析的梯级自动停用
+    /// 并以文本返回），无梯级时静默跳过。返回引擎是否已启动（或无需启动）。</summary>
+    public bool StartWithServer(bool connectivityPrechecked = false)
     {
         int totalRungs = _programs.Sum(p => p.Rungs.Count);
         if (IsEngineRunning || totalRungs == 0)
         {
-            return;
+            return true;
         }
-        List<string> errors = _engine.Start();
+        List<string> errors = _engine.Start(connectivityPrechecked);
+        if (!_engine.IsRunning)
+        {
+            // 连通性校验未通过：引擎未启动，取消扫描联动
+            AlertConnectivityCancelled("梯形图", "启动", errors);
+            return false;
+        }
         if (errors.Count > 0)
         {
             foreach (string error in errors)
@@ -503,6 +629,7 @@ public partial class LadderViewModel : ObservableObject
         }
         IsEngineRunning = true;
         _reporter.Report($"梯形图引擎已启动（{Collections.Count} 个集合 / {totalRungs} 个梯级）");
+        return true;
     }
 
     /// <summary>主窗口“停止”联动调用：同步停止扫描。</summary>
@@ -538,13 +665,17 @@ public partial class LadderViewModel : ObservableObject
         _saveSettings?.Invoke();
     }
 
-    /// <summary>保存当前打开的集合为 XML 文件。</summary>
+    /// <summary>保存当前打开的集合为 XML 文件；保存前先做连通性校验，存在连不通的路线即取消保存并弹窗列出原因。</summary>
     [RelayCommand]
     private void SaveXml()
     {
         if (SelectedCollection is null)
         {
             _reporter.Report("请先选中要保存的梯形图集合");
+            return;
+        }
+        if (AlertConnectivityCancelled($"集合「{SelectedCollection.Name}」", "保存 XML", LadderConnectivity.Validate(SelectedCollection.Model)))
+        {
             return;
         }
         string safeName = string.Join("_", SelectedCollection.Name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
@@ -635,18 +766,24 @@ public partial class LadderViewModel : ObservableObject
         }
     }
 
-    /// <summary>单元格点击：打开编辑对话框并回写模型（引擎运行中禁止编辑）。</summary>
-    public void RequestEdit(LadderCellViewModel cell)
+    /// <summary>单元格双击：打开编辑对话框并回写模型（引擎运行中禁止编辑）。
+    /// 放置不做连通性检查，断开区等违规布局由“启动/保存”前校验统一拦截。</summary>
+    public void RequestEdit(LadderCellViewModel cell) => RequestEdit(cell, null);
+
+    /// <summary>打开编辑对话框；presetKind 非空时预选该元件类型（右键快速菜单需补地址时跳转使用）。</summary>
+    public void RequestEdit(LadderCellViewModel cell, string? presetKind)
     {
         if (IsEngineRunning)
         {
             _reporter.Report("梯形图引擎运行中，请先停止后再编辑");
             return;
         }
+        // 连线格打开时预选对应连线选项（连线角色是梯级级状态，不占 Kind）
+        string currentKind = cell.IsWire ? LadderCellEditViewModel.WireKeyFromRole(cell.WireRole) : cell.Kind;
         var current = new LadderCellEditModel
         {
             IsOutput = cell.IsOutput,
-            Kind = cell.Kind,
+            Kind = presetKind ?? currentKind,
             Target = cell.Target,
             CmpOp = cell.CmpOp,
             CmpValue = cell.CmpValue,
@@ -658,24 +795,136 @@ public partial class LadderViewModel : ObservableObject
         {
             return;
         }
+        if (LadderCellEditViewModel.IsWireKey(result.Kind))
+        {
+            ApplyWire(cell, result.Kind);
+            return;
+        }
         if (result.Clear)
         {
-            cell.Kind = "";
+            ApplyQuickKind(cell, "");
+            return;
+        }
+        RemoveWireColumn(cell);
+        cell.Kind = result.Kind;
+        cell.Target = result.Target;
+        cell.CmpOp = result.CmpOp;
+        cell.CmpValue = result.CmpValue;
+        cell.Operand = result.Operand;
+        ApplyRung(cell.Rung);
+        RefreshWires();
+        RequestPersist();
+    }
+
+    /// <summary>右键快速菜单直接选择元件类型：清除/取反/连线即时生效；需要地址的类型
+    /// 若当前目标对新类型仍合法则直接切换（如常开→常闭保留地址），否则打开已预选该类型的编辑对话框补地址
+    /// （摘除本列连线推迟到确认变更后执行，取消对话框不改变任何数据）。</summary>
+    public void RequestPickKind(LadderCellViewModel cell, string key)
+    {
+        if (IsEngineRunning)
+        {
+            _reporter.Report("梯形图引擎运行中，请先停止后再编辑");
+            return;
+        }
+        if (LadderCellEditViewModel.IsWireKey(key))
+        {
+            ApplyWire(cell, key);
+            return;
+        }
+        if (key.Length == 0 || key == "inv")
+        {
+            ApplyQuickKind(cell, key);
+            return;
+        }
+        var variableMap = SelectedCollection is { } collection
+            ? collection.Model.Variables.ToDictionary(v => v.Name, StringComparer.Ordinal)
+            : null;
+        bool needWord = LadderCellEditViewModel.NeedsWordTarget(key);
+        // 位线圈（coil/set/rst）目标只允许 Y 区、寄存器操作线圈（mov/add/…）目标只允许 HR 区；
+        // 原地址对新类型不再合法时改走对话框补地址
+        bool bitMustBeCoil = LadderCellEditViewModel.IsBitCoilKey(key);
+        bool wordMustBeHr = LadderCellEditViewModel.IsWordCoilKey(key);
+        // 边沿触点地址可留空（能流边沿）；其余类型地址须对新类型有效才能免对话框直接切换
+        bool direct = cell.Target.Length == 0
+            ? key is "re" or "fe"
+            : LadderXml.TryValidateRef(cell.Target, needWord, variableMap, out _, out _, out _, bitMustBeCoil, wordMustBeHr)
+                && (cell.Operand.Length == 0
+                    || LadderXml.TryValidateRef(cell.Operand, true, variableMap, out _, out _, out _));
+        if (!direct)
+        {
+            RequestEdit(cell, presetKind: key);
+            return;
+        }
+        ApplyQuickKind(cell, key);
+    }
+
+    /// <summary>快速菜单即时变更的统一落库流程：摘除本列连线、回写单元格类型并持久化。
+    /// 清除（空键）清空全部字段；取反仅清地址；其余类型保留现有目标（调用前已确认对新类型合法）。</summary>
+    private void ApplyQuickKind(LadderCellViewModel cell, string kind)
+    {
+        RemoveWireColumn(cell);
+        cell.Kind = kind;
+        if (kind.Length == 0 || kind == "inv")
+        {
             cell.Target = "";
+        }
+        if (kind.Length == 0)
+        {
             cell.Operand = "";
             cell.CmpOp = "ge";
             cell.CmpValue = 0;
         }
-        else
-        {
-            cell.Kind = result.Kind;
-            cell.Target = result.Target;
-            cell.CmpOp = result.CmpOp;
-            cell.CmpValue = result.CmpValue;
-            cell.Operand = result.Operand;
-        }
         ApplyRung(cell.Rung);
+        RefreshWires();
         RequestPersist();
+    }
+
+    /// <summary>连线列改选普通元件或清除：摘除本列连线并提示（其他列连线不受影响；
+    /// 下方同列接入梯级的竖链断开由“启动/保存”前连通性校验兜底；线圈槽 Slot=-1 无连线）。</summary>
+    private void RemoveWireColumn(LadderCellViewModel cell)
+    {
+        if (cell.Slot >= 0 && cell.Rung.Model.Wires[cell.Slot] != WireKind.None)
+        {
+            cell.Rung.Model.Wires[cell.Slot] = WireKind.None;
+            _reporter.Report($"第 {cell.Slot + 1} 列连线已移除（下方同列接入线启动/保存时将检查连通性）");
+        }
+    }
+
+    /// <summary>设置本梯级指定列的并联连线（分支/接入/接入并向下/直通）：该列清空为空格。
+    /// 编辑过程不做连通性检查——接入列左侧断开区的元件/连线、上方无供电的竖链等由“启动/保存”前校验统一拦截。
+    /// 同一梯级可多列并存（如某列接入、另一列再分支向下）。</summary>
+    private void ApplyWire(LadderCellViewModel cell, string key)
+    {
+        WireKind kind = LadderCellEditViewModel.WireKindFromKey(key);
+        LadderRungViewModel rung = cell.Rung;
+        int slot = cell.Slot;
+        rung.Model.Wires[slot] = kind;
+        rung.Model.Contacts[slot] = null;
+        cell.Kind = "";
+        cell.Target = "";
+        cell.CmpOp = "ge";
+        cell.CmpValue = 0;
+        cell.Operand = "";
+        RefreshWires();
+        RequestPersist();
+    }
+
+    /// <summary>按模型重算全部连线格的显示角色（分支/接入/接入并向下），结构与连线变动后调用。</summary>
+    private void RefreshWires()
+    {
+        for (int i = 0; i < Rungs.Count; i++)
+        {
+            LadderRungViewModel rung = Rungs[i];
+            for (int s = 0; s < rung.Cells.Length; s++)
+            {
+                string role = LadderCellViewModel.RoleFromWire(rung.Model.Wires[s]);
+                LadderCellViewModel cell = rung.Cells[s];
+                if (cell.WireRole != role)
+                {
+                    cell.WireRole = role;
+                }
+            }
+        }
     }
 
     /// <summary>把单元格 VM 状态写回核心模型（类型映射走 LadderKinds；对话框已校验，此处仅防御性兜底）。
@@ -739,7 +988,7 @@ public partial class LadderViewModel : ObservableObject
         if (coilKind.IsWordOp())
         {
             if (!LadderXml.TryValidateRef(rung.Output.Target, needWord: true, variableMap,
-                    out string? destVariable, out TargetRef wordTarget, out _))
+                    out string? destVariable, out TargetRef wordTarget, out _, wordMustBeHr: true))
             {
                 rung.Model.Output = null;
                 return;
@@ -763,7 +1012,7 @@ public partial class LadderViewModel : ObservableObject
             return;
         }
         if (!LadderXml.TryValidateRef(rung.Output.Target, needWord: false, variableMap,
-                out string? bitVariable, out TargetRef bitTarget, out _))
+                out string? bitVariable, out TargetRef bitTarget, out _, bitMustBeCoil: true))
         {
             rung.Model.Output = null;
             return;
@@ -790,7 +1039,9 @@ public partial class LadderViewModel : ObservableObject
             LadderScanResult? scan = i < programResults.Length ? programResults[i] : null;
             for (int s = 0; s < rung.Cells.Length; s++)
             {
-                rung.Cells[s].IsLit = scan?.SlotLit[s] ?? false;
+                LadderCellViewModel cell = rung.Cells[s];
+                // 连线格高亮取该列竖线电流（成员梯级停用时竖线仍从其位置通过）
+                cell.IsLit = scan is not null && (cell.IsWire ? scan.WireLit[s] : scan.SlotLit[s]);
             }
             rung.Output.IsLit = scan?.OutputLit ?? false;
         }

@@ -165,12 +165,51 @@ public class LadderVariableTests
         var rung = new LadderRung();
         // cmp 需要 IR/HR 变量，$flag 是 Y 区 → 类型不匹配
         rung.Contacts[0] = new LadderContact(ContactKind.Cmp, null, CmpOp.Eq, 5, "$flag");
+        rung.Output = new LadderCoil(CoilKind.Coil, new TargetRef(DataArea.Coil, 0));
         program.Rungs.Add(rung);
         var engine = new LadderEngine(store, program);
 
         List<string> errors = engine.Start();
 
         Assert.NotEmpty(errors);
+        Assert.False(rung.Enabled);
+    }
+
+    [Fact]
+    public void Start_BitCoilReferencingXVariable_DisablesRung()
+    {
+        // 位线圈（coil/set/rst）只接受 Y 类型变量：引用 X 变量的梯级启动时自动停用并报错
+        var store = new PlcDataStore();
+        var program = new LadderProgram { Name = "V" };
+        program.Variables.Add(new LadderVariable { Name = "flag", Area = LadderVarArea.X });
+        var rung = new LadderRung();
+        rung.Contacts[0] = new LadderContact(ContactKind.No, new TargetRef(DataArea.DiscreteInput, 0));
+        rung.Output = new LadderCoil(CoilKind.Coil, default, 0, null, "flag");
+        program.Rungs.Add(rung);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+
+        Assert.Contains(errors, e => e.Contains("线圈区（Y）"));
+        Assert.False(rung.Enabled);
+    }
+
+    [Fact]
+    public void Start_WordCoilReferencingIRVariable_DisablesRung()
+    {
+        // 赋值/运算线圈目标只接受 HR 类型变量：引用 IR 变量的梯级启动时自动停用并报错
+        var store = new PlcDataStore();
+        var program = new LadderProgram { Name = "V" };
+        program.Variables.Add(new LadderVariable { Name = "acc", Area = LadderVarArea.IR });
+        var rung = new LadderRung();
+        rung.Contacts[0] = new LadderContact(ContactKind.No, new TargetRef(DataArea.DiscreteInput, 0));
+        rung.Output = new LadderCoil(CoilKind.Add, default, 1, null, "acc");
+        program.Rungs.Add(rung);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+
+        Assert.Contains(errors, e => e.Contains("保持寄存器区（HR）"));
         Assert.False(rung.Enabled);
     }
 

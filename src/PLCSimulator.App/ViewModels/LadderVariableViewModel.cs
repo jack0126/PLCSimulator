@@ -9,8 +9,8 @@ public partial class LadderVariableViewModel : ObservableObject
 {
     private readonly LadderViewModel _parent;
 
-    /// <summary>变量类型下拉选项（Y / X / HR / IR）。</summary>
-    public static LadderVarArea[] Areas { get; } = [LadderVarArea.Y, LadderVarArea.X, LadderVarArea.HR, LadderVarArea.IR];
+    /// <summary>变量类型下拉选项（仅 Y=线圈 / HR=保持寄存器；旧文件中的 X/IR 变量载入后显示为空，改选即迁移）。</summary>
+    public static LadderVarArea[] Areas { get; } = [LadderVarArea.Y, LadderVarArea.HR];
 
     /// <summary>包装核心模型（引擎启动分配地址后回写 Model.Address）。</summary>
     public LadderVariableViewModel(LadderViewModel parent, LadderVariable model)

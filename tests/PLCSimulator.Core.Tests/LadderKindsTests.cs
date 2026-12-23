@@ -123,7 +123,7 @@ public class LadderKindsTests
         rungSub.Output = new LadderCoil(CoilKind.Sub, new TargetRef(DataArea.HoldingRegister, 4), ConstOperand: 5);
         var rungDiv = new LadderRung();
         rungDiv.Contacts[0] = new LadderContact(ContactKind.No, new TargetRef(DataArea.DiscreteInput, 5));
-        rungDiv.Output = new LadderCoil(CoilKind.Div, new TargetRef(DataArea.InputRegister, 6),
+        rungDiv.Output = new LadderCoil(CoilKind.Div, new TargetRef(DataArea.HoldingRegister, 6),
             RegisterOperand: new TargetRef(DataArea.HoldingRegister, 7));
         program.Rungs.Add(rungSet);
         program.Rungs.Add(rungSub);

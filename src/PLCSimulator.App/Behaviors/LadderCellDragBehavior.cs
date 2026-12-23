@@ -10,8 +10,11 @@ namespace PLCSimulator.App.Behaviors;
 /// <summary>
 /// 梯形图元件拖拽移动附加行为（纯 MVVM）：在触点网格内按住有元件的单元格拖动，
 /// 松开时目标格必须为空（且非线圈输出列）才执行移动命令（元件平移，原格清空，不与已有元件交换）。
-/// 按下后未超过拖拽阈值仍保持原有点击编辑语义；引擎运行中（IsLocked）禁拖。
-/// 开始拖动时把鼠标捕获转移到梯级 ListBox 上以持续跟踪，同时顺带取消源单元格的点击编辑。
+/// 并联连线格同样可拖动移位（移动语义由 MoveCommand 的 VM 实现承担，编辑不做连通性检查，
+/// 违规路线在“启动/保存”前统一校验拦截）。
+/// 按下后未超过拖拽阈值不影响双击编辑语义；引擎运行中（IsLocked）禁拖。
+/// 开始拖动时把鼠标捕获转移到梯级 ListBox 上以持续跟踪；拖拽期间事件不再经过源单元格按钮，
+/// 其双击编辑自然不会触发（拖拽结束释放捕获后，系统层双击配对不受本行为影响）。
 /// </summary>
 public static class LadderCellDragBehavior
 {
@@ -75,10 +78,16 @@ public static class LadderCellDragBehavior
         }
     }
 
-    /// <summary>按下：命中触点单元格且有元件时记录拖拽候选（不拦截，未拖动时保持点击编辑）。</summary>
+    /// <summary>按下：命中触点单元格且有元件时记录拖拽候选（不拦截，未拖动时保持双击编辑）。</summary>
     private static void OnPreviewMouseDown(object sender, MouseButtonEventArgs e)
     {
         var list = (ListBox)sender;
+        // 新按下先清理上一轮可能残留的候选状态（如双击打开的模态对话框吞掉了对应抬起），
+        // 避免残留状态在下一次“未命中格按下 + 移动越阈值”时被当作拖拽源而意外移动元件。
+        if (list.GetValue(StatePropertyKey.DependencyProperty) is DragState stale)
+        {
+            Cancel(list, stale);
+        }
         if (GetIsLocked(list)
             || FindCell(e.OriginalSource as DependencyObject, list) is not { } cell
             || cell.IsOutput || cell.IsEmpty)
@@ -119,7 +128,7 @@ public static class LadderCellDragBehavior
         UpdateOver(list, state, pos);
     }
 
-    /// <summary>抬起：普通点击直接放行（编辑弹窗）；拖拽结束时目标格为空才执行移动命令。</summary>
+    /// <summary>抬起：普通点击直接放行（编辑窗口由双击触发，与本行为无关）；拖拽结束时目标格为空才执行移动命令。</summary>
     private static void OnPreviewMouseUp(object sender, MouseButtonEventArgs e)
     {
         var list = (ListBox)sender;

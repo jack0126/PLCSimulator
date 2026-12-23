@@ -5,42 +5,87 @@ using PLCSimulator.Core.Ladder;
 
 namespace PLCSimulator.App.ViewModels;
 
-/// <summary>下拉选项：键值 + 显示文本。</summary>
-public sealed record TypeOption(string Key, string Label);
+/// <summary>下拉选项：键值 + 显示文本 + 图标资源键（几何定义在 Themes/LadderIcons.xaml，经 LadderIconConverter 解析）+ 符号内文字 + 是否在其上方显示分组分隔线。</summary>
+public sealed record TypeOption(string Key, string Label, string Icon = "", string IconText = "", bool ShowSeparator = false);
 
 /// <summary>梯形图单元格编辑对话框的视图模型：元件类型选择、字段显隐与地址/常量校验。</summary>
 public partial class LadderCellEditViewModel : ObservableObject
 {
     private const string ClearKey = "";
     private const string CmpKey = "cmp";
+    private const string WireSrcKey = "wire-src";
+    private const string WireThruKey = "wire-thru";
+    private const string WireSinkKey = "wire-sink";
+    private const string WireSinkThruKey = "wire-sinkthru";
 
+    // 图标几何定义在 Themes/LadderIcons.xaml（XAML 资源），此处仅持有资源键
     private static readonly TypeOption[] ContactOptions =
     [
-        new(ClearKey, "— 清除（空槽） —"),
-        new("no", "常开触点  ─┤ ├─"),
-        new("nc", "常闭触点  ─┤/├─"),
-        new("re", "上升沿  ─┤↑├─"),
-        new("fe", "下降沿  ─┤↓├─"),
-        new("inv", "能流取反  ─┤N├─"),
-        new("or", "能流逻辑或  ─┤OR├─"),
-        new(CmpKey, "比较元件  ─┤≥├─"),
+        new(ClearKey, "清除（空槽）", "LadderIcon.Clear"),
+        new(WireSrcKey, "并联连线·分支", "LadderIcon.WireBranch", ShowSeparator: true),
+        new(WireThruKey, "并联连线·直通", "LadderIcon.WireThru"),
+        new(WireSinkThruKey, "并联连线·接入并向下", "LadderIcon.WireSinkThru"),
+        new(WireSinkKey, "并联连线·接入", "LadderIcon.WireSink"),
+        new("no", "常开触点", "LadderIcon.Bars"),
+        new("nc", "常闭触点", "LadderIcon.Nc"),
+        new("re", "上升沿", "LadderIcon.Re"),
+        new("fe", "下降沿", "LadderIcon.Fe"),
+        new("inv", "能流取反", "LadderIcon.TextBars", "N", ShowSeparator: true),
+        new("or", "能流逻辑或", "LadderIcon.WideTextBars", "OR"),
+        new(CmpKey, "比较元件", "LadderIcon.TextBars", "≥"),
     ];
 
     private static readonly TypeOption[] CoilOptions =
     [
-        new(ClearKey, "— 清除（无输出） —"),
-        new("coil", "线圈  ──( )──"),
-        new("set", "置位线圈  ──(S)──"),
-        new("rst", "复位线圈  ──(R)──"),
-        new("mov", "赋值  dest = 操作数  ──(=)──"),
-        new("add", "加  dest += 操作数  ──(+)──"),
-        new("sub", "减  dest -= 操作数  ──(−)──"),
-        new("mul", "乘  dest ×= 操作数  ──(×)──"),
-        new("div", "除  dest ÷= 操作数  ──(÷)──"),
-        new("mod", "求余  dest %= 操作数  ──(%)──"),
+        new(ClearKey, "清除（无输出）", "LadderIcon.Clear"),
+        new("coil", "线圈", "LadderIcon.Coil", ShowSeparator: true),
+        new("set", "置位线圈", "LadderIcon.Coil", "S"),
+        new("rst", "复位线圈", "LadderIcon.Coil", "R"),
+        new("mov", "赋值  dest = 操作数", "LadderIcon.Coil", "=", ShowSeparator: true),
+        new("add", "加  dest += 操作数", "LadderIcon.Coil", "+"),
+        new("sub", "减  dest -= 操作数", "LadderIcon.Coil", "−"),
+        new("mul", "乘  dest ×= 操作数", "LadderIcon.Coil", "×"),
+        new("div", "除  dest ÷= 操作数", "LadderIcon.Coil", "÷"),
+        new("mod", "求余  dest %= 操作数", "LadderIcon.Coil", "%"),
     ];
 
     private static readonly string[] ArithKeys = ["mov", "add", "sub", "mul", "div", "mod"];
+
+    /// <summary>按槽位取元件类型选项集（编辑对话框与单元格右键快速菜单共用同一列表）。</summary>
+    internal static IReadOnlyList<TypeOption> OptionsFor(bool isOutput) => isOutput ? CoilOptions : ContactOptions;
+
+    /// <summary>该元件类型是否要求寄存器区（IR/HR）目标（cmp / 运算线圈）。</summary>
+    internal static bool NeedsWordTarget(string key) => key == CmpKey || ArithKeys.Contains(key);
+
+    /// <summary>该类型键是否为位线圈（coil/set/rst）：输出目标只允许线圈区 Y 与 Y 类型变量。</summary>
+    internal static bool IsBitCoilKey(string key) => key is LadderKinds.Coil or LadderKinds.Set or LadderKinds.Rst;
+
+    /// <summary>该类型键是否为寄存器操作线圈（mov/add/sub/mul/div/mod）：输出目标只允许保持寄存器区 HR 与 HR 类型变量。</summary>
+    internal static bool IsWordCoilKey(string key) => ArithKeys.Contains(key);
+
+    /// <summary>是否并联连线类型键（wire-* 前缀，快速菜单与编辑对话框共用判定）。</summary>
+    internal static bool IsWireKey(string? key) => key is not null && key.StartsWith("wire", StringComparison.Ordinal);
+
+    /// <summary>连线类型键 → WireKind（键均来自本类固定选项表，调用前经 IsWireKey 过滤；
+    /// 未知键说明选项与映射失同步，快速失败而非静默归类）。</summary>
+    internal static WireKind WireKindFromKey(string key) => key switch
+    {
+        WireSrcKey => WireKind.Branch,
+        WireSinkKey => WireKind.Sink,
+        WireSinkThruKey => WireKind.SinkThru,
+        WireThruKey => WireKind.Thru,
+        _ => throw new InvalidOperationException($"未知并联连线类型键：{key}"),
+    };
+
+    /// <summary>连线格显示角色 → 类型键（角色均由 RoleFromWire 产出，未知角色同上快速失败）。</summary>
+    internal static string WireKeyFromRole(string role) => role switch
+    {
+        LadderCellViewModel.RoleBranch => WireSrcKey,
+        LadderCellViewModel.RoleSink => WireSinkKey,
+        LadderCellViewModel.RoleSinkThru => WireSinkThruKey,
+        LadderCellViewModel.RoleThru => WireThruKey,
+        _ => throw new InvalidOperationException($"未知并联连线角色：{role}"),
+    };
 
     private static readonly TypeOption[] OperatorOptionList =
     [
@@ -80,6 +125,9 @@ public partial class LadderCellEditViewModel : ObservableObject
 
     /// <summary>当前集合声明的自定义变量（$引用查表校验；null 表示无可用声明）。</summary>
     private readonly IReadOnlyList<LadderVariable>? _variables;
+
+    /// <summary>当前集合声明的自定义变量（地址建议菜单展示 $ 变量候选用；null 表示无可用声明）。</summary>
+    public IReadOnlyList<LadderVariable>? Variables => _variables;
 
     /// <summary>校验通过后的编辑结果（对话框确认关闭后由调用方读取）。</summary>
     public LadderCellEditModel Result { get; private set; } = new();
@@ -124,6 +172,9 @@ public partial class LadderCellEditViewModel : ObservableObject
 
     private bool IsArithKind => IsArith(SelectedKind);
 
+    /// <summary>是否选中并联连线类型（分支/接入/接入并向下，均无地址字段）。</summary>
+    private bool IsWireKind => IsWireKey(SelectedKind);
+
     partial void OnSelectedKindChanged(string value)
     {
         ErrorText = "";
@@ -167,8 +218,8 @@ public partial class LadderCellEditViewModel : ObservableObject
     }
 
     // 显隐属性为 bool，XAML 端经 BooleanToVisibilityConverter 映射（VM 不依赖 WPF 类型）
-    /// <summary>是否显示地址字段（空槽与 inv 取反无地址，隐藏）。</summary>
-    public bool ShowAddress => !(IsClearKind || IsInvKind);
+    /// <summary>是否显示地址字段（空槽、inv 取反与并联连线无地址，隐藏）。</summary>
+    public bool ShowAddress => !(IsClearKind || IsInvKind || IsWireKind);
 
     /// <summary>是否显示比较运算符下拉（仅 cmp）。</summary>
     public bool ShowCmp => IsCmpKind;
@@ -182,14 +233,16 @@ public partial class LadderCellEditViewModel : ObservableObject
     /// <summary>是否为边沿触点（上升沿/下降沿，地址可留空检测能流边沿）。</summary>
     private bool IsEdgeKind => SelectedKind is LadderKinds.Re or LadderKinds.Fe;
 
-    /// <summary>比较/运算元件操作数是寄存器区，地址提示语不同；地址栏均支持 $变量名 引用集合变量。</summary>
+    /// <summary>比较元件操作数是寄存器区，地址提示语不同；位线圈输出只允许 Y 区、寄存器操作线圈输出只允许 HR 区；地址栏均支持 $变量名 引用集合变量。</summary>
     public string TargetLabelText => IsCmpKind
         ? "操作数地址（IR00 / HR00 或 $变量名）"
         : IsArithKind
-            ? "目标地址（IR00 / HR00 或 $变量名）"
-            : IsEdgeKind
-                ? "地址（X00 / Y00 或 $变量名，可留空）"
-                : "地址（X00 / Y00 或 $变量名）";
+            ? "输出地址（仅 HR00 或 HR 类型 $变量名）"
+            : IsOutput
+                ? "输出地址（仅 Y00 或 Y 类型 $变量名）"
+                : IsEdgeKind
+                    ? "地址（X00 / Y00 或 $变量名，可留空）"
+                    : "地址（X00 / Y00 或 $变量名）";
 
     /// <summary>地址字段下方提示：仅边沿触点说明能流边沿用法；其余类型无提示。</summary>
     public string AddressTipText => IsEdgeKind
@@ -224,9 +277,16 @@ public partial class LadderCellEditViewModel : ObservableObject
             RequestClose?.Invoke();
             return;
         }
+        if (IsWireKey(kind))
+        {
+            // 并联连线无地址/常量字段，无需此处校验；竖链合法性（接入型需上方同列向下供电）由启动/保存前的连通性校验统一拦截
+            Result = new LadderCellEditModel { IsOutput = IsOutput, Kind = kind };
+            RequestClose?.Invoke();
+            return;
+        }
         if (IsArith(kind))
         {
-            if (!TryValidateTargetRef(TargetText, needWord: true, out string dest, out string destError))
+            if (!TryValidateTargetRef(TargetText, needWord: true, bitMustBeCoil: false, wordMustBeHr: true, out string dest, out string destError))
             {
                 ErrorText = destError;
                 return;
@@ -294,7 +354,7 @@ public partial class LadderCellEditViewModel : ObservableObject
             RequestClose?.Invoke();
             return;
         }
-        if (!TryValidateTargetRef(TargetText, needWord: false, out string target, out string error))
+        if (!TryValidateTargetRef(TargetText, needWord: false, bitMustBeCoil: IsOutput, out string target, out string error))
         {
             ErrorText = error;
             return;
@@ -324,12 +384,18 @@ public partial class LadderCellEditViewModel : ObservableObject
         return false;
     }
 
-    /// <summary>校验目标/操作数引用：$开头按当前集合变量声明查表（类型区须匹配 needWord），否则按面板记法地址解析；
-    /// 成功时 formatted 返回规范化文本（$变量名原样保留，地址统一面板记法）。</summary>
+    /// <summary>校验目标/操作数引用：$开头按当前集合变量声明查表（类型区须匹配 needWord/bitMustBeCoil），
+    /// 否则按面板记法地址解析；成功时 formatted 返回规范化文本（$变量名原样保留，地址统一面板记法）。</summary>
     private bool TryValidateTargetRef(string text, bool needWord, out string formatted, out string error)
+        => TryValidateTargetRef(text, needWord, bitMustBeCoil: false, wordMustBeHr: false, out formatted, out error);
+
+    private bool TryValidateTargetRef(string text, bool needWord, bool bitMustBeCoil, out string formatted, out string error)
+        => TryValidateTargetRef(text, needWord, bitMustBeCoil, wordMustBeHr: false, out formatted, out error);
+
+    private bool TryValidateTargetRef(string text, bool needWord, bool bitMustBeCoil, bool wordMustBeHr, out string formatted, out string error)
     {
         var variableMap = _variables?.ToDictionary(v => v.Name, StringComparer.Ordinal);
-        if (!LadderXml.TryValidateRef(text, needWord, variableMap, out string? variable, out TargetRef target, out error))
+        if (!LadderXml.TryValidateRef(text, needWord, variableMap, out string? variable, out TargetRef target, out error, bitMustBeCoil, wordMustBeHr))
         {
             formatted = "";
             return false;

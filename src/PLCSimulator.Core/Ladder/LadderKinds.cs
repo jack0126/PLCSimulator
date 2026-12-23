@@ -112,4 +112,40 @@ public static class LadderKinds
         };
         return (int)kind != -1;
     }
+
+    // 并联连线类型文本
+    /// <summary>分支连线（左→右供电，同时向下传递能流）。</summary>
+    public const string WireBranch = "branch";
+    /// <summary>接入连线（从上取电给右，链到此为止）。</summary>
+    public const string WireSink = "sink";
+    /// <summary>接入并向下连线（从上取电给右，同时向下传递）。</summary>
+    public const string WireSinkThru = "sinkthru";
+    /// <summary>直通连线（竖线仅上下穿过本格，断开梯级左右串联路径）。</summary>
+    public const string WireThru = "thru";
+
+    /// <summary>连线类型 → 文本（None → 空串）。</summary>
+    public static string WireText(WireKind kind) => kind switch
+    {
+        WireKind.None => None,
+        WireKind.Branch => WireBranch,
+        WireKind.Sink => WireSink,
+        WireKind.SinkThru => WireSinkThru,
+        WireKind.Thru => WireThru,
+        _ => throw new InvalidOperationException($"未知连线类型：{kind}"),
+    };
+
+    /// <summary>文本 → 连线类型（Trim + 忽略大小写；""/none 解析为 None）。无效文本返回 false。</summary>
+    public static bool TryParseWire(string? text, out WireKind kind)
+    {
+        kind = text?.Trim().ToLowerInvariant() switch
+        {
+            "" or "none" => WireKind.None,
+            WireBranch => WireKind.Branch,
+            WireSink => WireKind.Sink,
+            WireSinkThru => WireKind.SinkThru,
+            WireThru => WireKind.Thru,
+            _ => (WireKind)(-1),
+        };
+        return (int)kind != -1;
+    }
 }

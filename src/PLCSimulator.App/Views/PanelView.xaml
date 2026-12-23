@@ -187,15 +187,19 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Button Grid.Row="0" Style="{StaticResource FlatButton}" Margin="0"
-                            HorizontalAlignment="Center"
-                            Command="{Binding DataContext.ResetAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                            ToolTip="将线圈/离散输入/输入寄存器/保持寄存器全部值复位为 0">
-                        <StackPanel Orientation="Horizontal">
+                    <!-- 复位 + 调试辅助的独立窗口弹出按钮，居中并排 -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal">
+                        <Button Style="{StaticResource FlatButton}" Margin="12,0,0,0"
+                                Command="{Binding DataContext.ResetAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                ToolTip="将线圈/离散输入/输入寄存器/保持寄存器全部值复位为 0">
                             <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 复位" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
+                        </Button>
+                        <Button x:Name="PopoutButton" Style="{StaticResource FlatButton}" Margin="12,0,0,0"
+                                Click="OnPopoutClick"
+                                ToolTip="将面板切换到独立窗口显示，便于调试；关闭独立窗口后自动恢复">
+                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        </Button>
+                    </StackPanel>
 
                     <Grid Grid.Row="1" VerticalAlignment="Center">
                     <Grid.ColumnDefinitions>
@@ -240,7 +244,7 @@
                                             </Button>
                                             <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
                                                    PlacementTarget="{Binding ElementName=SliderTriggerBtn}"
-                                                   Placement="Right" HorizontalOffset="8" VerticalOffset="-85"
+                                                   Placement="Right" HorizontalOffset="8" VerticalOffset="-154"
                                                    StaysOpen="False" AllowsTransparency="True">
                                                 <Border Background="Transparent">
                                                     <Slider Style="{StaticResource VerticalValueSlider}"
@@ -293,7 +297,7 @@
                                             </Button>
                                             <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
                                                    PlacementTarget="{Binding ElementName=SliderTriggerBtn}"
-                                                   Placement="Right" HorizontalOffset="8" VerticalOffset="-85"
+                                                   Placement="Right" HorizontalOffset="8" VerticalOffset="-154"
                                                    StaysOpen="False" AllowsTransparency="True">
                                                 <Border Background="Transparent">
                                                     <Slider Style="{StaticResource VerticalValueSlider}"

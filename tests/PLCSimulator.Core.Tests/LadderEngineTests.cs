@@ -333,9 +333,9 @@ public class LadderEngineTests
     {
         var store = new PlcDataStore();
         var program = new LadderProgram();
-        // X00 闭合时 IR00 = HR00（对应 MOV 元件 IN=HR00 / OUT=IR00）
+        // X00 闭合时 HR01 = HR00（对应 MOV 元件 IN=HR00 / OUT=HR01）
         var rung = Rung((ContactKind.No, Di(0)));
-        rung.Output = new LadderCoil(CoilKind.Mov, new TargetRef(DataArea.InputRegister, 0), 0, new TargetRef(DataArea.HoldingRegister, 0));
+        rung.Output = new LadderCoil(CoilKind.Mov, new TargetRef(DataArea.HoldingRegister, 1), 0, new TargetRef(DataArea.HoldingRegister, 0));
         program.Rungs.Add(rung);
         var engine = new LadderEngine(store, program);
 
@@ -343,13 +343,13 @@ public class LadderEngineTests
         engine.Start();
         // 能流为假：不赋值
         await Task.Delay(LadderEngine.TickMs * 4);
-        Assert.Equal((ushort)0, store.ReadInputRegisters(0, 1)[0]);
+        Assert.Equal((ushort)0, store.ReadHoldingRegisters(1, 1)[0]);
         // 能流为真：目标 = 源
         store.WriteDiscreteInput(0, true);
-        await WaitForAsync(() => store.ReadInputRegisters(0, 1)[0] == 123);
+        await WaitForAsync(() => store.ReadHoldingRegisters(1, 1)[0] == 123);
         // 源变化即时跟随（非累加）
         store.WriteRegister(0, 456);
-        await WaitForAsync(() => store.ReadInputRegisters(0, 1)[0] == 456);
+        await WaitForAsync(() => store.ReadHoldingRegisters(1, 1)[0] == 456);
         await engine.StopAsync();
     }
 
@@ -358,12 +358,12 @@ public class LadderEngineTests
     {
         var program = new LadderProgram();
         var rung = new LadderRung();
-        rung.Output = new LadderCoil(CoilKind.Mov, new TargetRef(DataArea.InputRegister, 0), 0, new TargetRef(DataArea.HoldingRegister, 0));
+        rung.Output = new LadderCoil(CoilKind.Mov, new TargetRef(DataArea.HoldingRegister, 1), 0, new TargetRef(DataArea.HoldingRegister, 0));
         program.Rungs.Add(rung);
 
         string xml = LadderXml.Save(program);
         Assert.Contains("Type=\"mov\"", xml);
-        Assert.Contains("Target=\"IR00\"", xml);
+        Assert.Contains("Target=\"HR01\"", xml);
         Assert.Contains("Operand=\"HR00\"", xml);
         var (parsed, errors) = LadderXml.Parse(xml);
         Assert.Empty(errors);
@@ -375,6 +375,13 @@ public class LadderEngineTests
         <LadderProgram><Rung><Output Type="mov" Target="Y00" Operand="HR00"/></Rung></LadderProgram>
         """);
         Assert.Contains(bitErrors, e => e.Contains("寄存器区"));
+
+        // mov 目标只能是保持寄存器区：IR 目标整梯级报错丢弃
+        var (hrParsed, hrErrors) = LadderXml.Parse("""
+        <LadderProgram><Rung><Output Type="mov" Target="IR00" Operand="HR00"/></Rung></LadderProgram>
+        """);
+        Assert.Contains(hrErrors, e => e.Contains("保持寄存器区"));
+        Assert.Empty(hrParsed.Rungs);
     }
 
     [Fact]
@@ -509,7 +516,7 @@ public class LadderEngineTests
         var rung = new LadderRung();
         rung.Output = new LadderCoil(CoilKind.Mod, new TargetRef(DataArea.HoldingRegister, 3), 10);
         var rung2 = new LadderRung();
-        rung2.Output = new LadderCoil(CoilKind.Mul, new TargetRef(DataArea.InputRegister, 2), 0, new TargetRef(DataArea.HoldingRegister, 5));
+        rung2.Output = new LadderCoil(CoilKind.Mul, new TargetRef(DataArea.HoldingRegister, 2), 0, new TargetRef(DataArea.HoldingRegister, 5));
         program.Rungs.AddRange([rung, rung2]);
 
         string xml = LadderXml.Save(program);
@@ -528,6 +535,76 @@ public class LadderEngineTests
         <LadderProgram><Rung><Output Type="add" Target="X00" Value="1"/></Rung></LadderProgram>
         """);
         Assert.Contains(bitErrors, e => e.Contains("寄存器区"));
+    }
+
+    [Fact]
+    public void LadderXml_BitCoilTargetMustBeCoilArea()
+    {
+        // 线圈/置位/复位输出只允许 Y 区地址：X 目标整梯级报错丢弃，Y 目标正常
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung><Contact Type="no" Target="X00"/><Output Type="coil" Target="X01"/></Rung>
+          <Rung><Contact Type="no" Target="X00"/><Output Type="set" Target="X02"/></Rung>
+          <Rung><Contact Type="no" Target="X00"/><Output Type="rst" Target="Y03"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Equal(2, errors.Count);
+        Assert.All(errors, e => Assert.Contains("线圈区", e));
+        Assert.Single(parsed.Rungs);
+        Assert.Equal(CoilKind.Reset, parsed.Rungs[0].Output!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_BitCoilRejectsXVariable()
+    {
+        // 位线圈引用 X 类型变量同样拒绝（只接受 Y 类型变量）
+        var (_, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Variable Name="flag" Area="X" />
+          <Rung><Contact Type="no" Target="X00"/><Output Type="coil" Target="$flag"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Contains(errors, e => e.Contains("线圈区（Y）"));
+    }
+
+    [Fact]
+    public async Task BitCoilWritingToDiscreteInput_FaultsRung()
+    {
+        // 引擎防御：绕过校验直接构造 X 目标的位线圈模型，扫描时抛异常自动停用该梯级
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var rung = Rung((ContactKind.No, Di(0)));
+        rung.Output = new LadderCoil(CoilKind.Coil, Di(1));
+        program.Rungs.Add(rung);
+        var engine = new LadderEngine(store, program);
+        bool faulted = false;
+        engine.RungFaulted += (_, _, _) => faulted = true;
+
+        store.WriteDiscreteInput(0, true);
+        engine.Start();
+        await WaitForAsync(() => faulted);
+        Assert.False(program.Rungs[0].Enabled);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public async Task WordCoilWritingToInputRegister_FaultsRung()
+    {
+        // 引擎防御：绕过校验直接构造 IR 目标的寄存器操作线圈模型，扫描时抛异常自动停用该梯级
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var rung = Rung((ContactKind.No, Di(0)));
+        rung.Output = new LadderCoil(CoilKind.Add, new TargetRef(DataArea.InputRegister, 3), 1);
+        program.Rungs.Add(rung);
+        var engine = new LadderEngine(store, program);
+        bool faulted = false;
+        engine.RungFaulted += (_, _, _) => faulted = true;
+
+        store.WriteDiscreteInput(0, true);
+        engine.Start();
+        await WaitForAsync(() => faulted);
+        Assert.False(program.Rungs[0].Enabled);
+        await engine.StopAsync();
     }
 
     [Fact]
@@ -838,5 +915,546 @@ public class LadderEngineTests
         Assert.True(results[1][0].OutputLit);
         await engine.StopAsync();
         Assert.Empty(engine.SnapshotResults());
+    }
+
+    [Fact]
+    public async Task Wire_MemberRungsShareSourcePowerFlow()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        // 源梯级：X00 → Y00，并在第 2 列取能流向下并联
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(0));
+        // 两个接入梯级：能流从竖线注入，等效 X00 与各自触点串联（与逐行重复 X00 触点结果一致）
+        var m1 = WireRung(1, WireKind.SinkThru);
+        m1.Contacts[2] = new LadderContact(ContactKind.No, Di(1));
+        m1.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        var m2 = WireRung(1, WireKind.Sink);
+        m2.Contacts[2] = new LadderContact(ContactKind.No, Di(2));
+        m2.Output = new LadderCoil(CoilKind.Coil, Coil(2));
+        program.Rungs.AddRange([src, m1, m2]);
+        var engine = new LadderEngine(store, program);
+
+        Assert.Empty(engine.Start());
+        // X00=0：成员梯级即使自身触点闭合也不得电
+        store.WriteDiscreteInput(1, true);
+        store.WriteDiscreteInput(2, true);
+        await WaitForAsync(() => engine.ScanCount >= 3);
+        Assert.False(store.ReadCoils(1, 1)[0]);
+        Assert.False(store.ReadCoils(2, 1)[0]);
+        // X00=1：竖线带电，两个并联支路同时导通
+        store.WriteDiscreteInput(0, true);
+        await WaitForAsync(() => store.ReadCoils(1, 1)[0] && store.ReadCoils(2, 1)[0]);
+        // 断开一个支路触点：另一支路不受影响
+        store.WriteDiscreteInput(1, false);
+        await WaitForAsync(() => !store.ReadCoils(1, 1)[0]);
+        Assert.True(store.ReadCoils(2, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public void Wire_MemberLeftOfWire_StartCancelsAsDisconnected()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[2] = WireKind.Branch;
+        program.Rungs.Add(src);
+        // 接入梯级连线槽左侧的触点（X03）落在断开区：编辑不再拦截，启动连通性校验取消启动
+        var member = WireRung(2, WireKind.Sink);
+        member.Contacts[0] = new LadderContact(ContactKind.No, Di(3));
+        member.Contacts[3] = new LadderContact(ContactKind.No, Di(1));
+        member.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.Add(member);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("断开区"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public async Task Wire_DisabledSource_LeavesMembersDead()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Enabled = false;
+        program.Rungs.Add(src);
+        var member = WireRung(1, WireKind.Sink);
+        member.Contacts[2] = new LadderContact(ContactKind.No, Di(1));
+        member.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.Add(member);
+        var engine = new LadderEngine(store, program);
+
+        Assert.Empty(engine.Start()); // 停用是合法结构，不报错
+        store.WriteDiscreteInput(0, true);
+        store.WriteDiscreteInput(1, true);
+        await WaitForAsync(() => engine.ScanCount >= 3);
+        // 源梯级停用：竖线失电，成员梯级不得导通
+        Assert.False(store.ReadCoils(1, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public void Wire_MemberWithoutWireAbove_StartCancelsAndReports()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var member = WireRung(1, WireKind.Sink);
+        member.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.Add(member);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("上方没有供电连线"));
+        Assert.False(engine.IsRunning); // 取消启动：不修改任何梯级状态
+        Assert.True(member.Enabled);
+        Assert.True(member.HasWire);
+    }
+
+    [Fact]
+    public void Wire_BrokenChainByMiddleRung_StartCancelsAndReports()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        var plain = new LadderRung(); // 中间梯级无连线：竖线链在此断开
+        var member = WireRung(1, WireKind.Sink);
+        program.Rungs.AddRange([src, plain, member]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("上方没有供电连线"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void Wire_SinkEndsChain_BelowSinkInvalid()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        var sink = WireRung(1, WireKind.Sink);
+        var dangling = WireRung(1, WireKind.Sink); // ┗ 无向下线头，链已终止
+        program.Rungs.AddRange([src, sink, dangling]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("上方没有供电连线"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void LadderXml_LegacyWireSourceFormat_StillParses()
+    {
+        // 早期格式（WireSource 布尔属性）兼容载入：源→branch，成员→sinkthru
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung Wire="1" WireSource="true"><Contact Type="no" Target="X00"/></Rung>
+          <Rung Wire="1"/>
+        </LadderProgram>
+        """);
+        Assert.Empty(errors);
+        Assert.Equal(WireKind.Branch, parsed.Rungs[0].Wires[1]);
+        Assert.Equal(WireKind.SinkThru, parsed.Rungs[1].Wires[1]);
+    }
+
+    [Fact]
+    public void LadderXml_LegacyCompactWiring_ContactsRepositionedAroundWire()
+    {
+        // 旧紧凑布局（无空槽占位）+ 连线：接入型触点重排到连线槽右侧，避免撞上连线槽或落入断开区
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung Wire="1" WireKind="sinkthru"><Contact Type="nc" Target="X01"/><Contact Type="cmp" Target="HR00" Op="lt" Value="500"/></Rung>
+          <Rung Wire="1" WireKind="branch"><Contact Type="no" Target="X00"/><Contact Type="no" Target="X02"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Empty(errors);
+        var sink = parsed.Rungs[0];
+        Assert.Null(sink.Contacts[0]);
+        Assert.Null(sink.Contacts[1]);
+        Assert.Equal(ContactKind.Nc, sink.Contacts[2]!.Value.Kind);
+        Assert.Equal(ContactKind.Cmp, sink.Contacts[3]!.Value.Kind);
+        var branch = parsed.Rungs[1];
+        Assert.Equal(ContactKind.No, branch.Contacts[0]!.Value.Kind);
+        Assert.Null(branch.Contacts[1]); // 跳过连线槽
+        Assert.Equal(ContactKind.No, branch.Contacts[2]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_WireRoundTrip_PreservesSlotPositions()
+    {
+        // 带连线的梯级保存时写空槽占位保留列位，载入后触点仍在原列
+        var program = new LadderProgram();
+        var member = WireRung(1, WireKind.SinkThru);
+        member.Contacts[2] = new LadderContact(ContactKind.Nc, Di(1));
+        member.Contacts[3] = new LadderContact(ContactKind.Cmp, new TargetRef(DataArea.HoldingRegister, 0), CmpOp.Lt, 500);
+        program.Rungs.Add(member);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("Type=\"\"", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(WireKind.SinkThru, parsed.Rungs[0].Wires[1]);
+        Assert.Null(parsed.Rungs[0].Contacts[0]);
+        Assert.Null(parsed.Rungs[0].Contacts[1]);
+        Assert.Equal(ContactKind.Nc, parsed.Rungs[0].Contacts[2]!.Value.Kind);
+        Assert.Equal(ContactKind.Cmp, parsed.Rungs[0].Contacts[3]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_WireRoundTrip()
+    {
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        var member = WireRung(1, WireKind.Sink);
+        var both = WireRung(3, WireKind.SinkThru);
+        program.Rungs.AddRange([src, member, both]);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("<Wire Col=\"1\" Kind=\"branch\"", xml);
+        Assert.Contains("<Wire Col=\"1\" Kind=\"sink\"", xml);
+        Assert.Contains("<Wire Col=\"3\" Kind=\"sinkthru\"", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(WireKind.Branch, parsed.Rungs[0].Wires[1]);
+        Assert.Equal(WireKind.Sink, parsed.Rungs[1].Wires[1]);
+        Assert.Equal(WireKind.SinkThru, parsed.Rungs[2].Wires[3]);
+    }
+
+    [Fact]
+    public void LadderXml_WireValidation_RejectsBadColumnAndContactConflict()
+    {
+        // 列序号越界 → 报错并忽略连线
+        var (p1, errors1) = LadderXml.Parse("""
+        <LadderProgram><Rung Wire="9"><Contact Type="no" Target="X00"/></Rung></LadderProgram>
+        """);
+        Assert.Contains(errors1, e => e.Contains("Wire 属性无效"));
+        Assert.False(p1.Rungs[0].HasWire);
+        // 新 <Wire> 子元素格式按列位直读：连线列上仍写了触点 → 互斥报错；
+        // 旧 Wire 属性格式的紧凑布局会先自动重排避让（残留占位也剥离后重排，见重排用例）
+        var (p2, errors2) = LadderXml.Parse("""
+        <LadderProgram><Rung><Wire Col="0" Kind="sink"/><Contact Type="no" Target="X00"/><Contact Type=""/></Rung></LadderProgram>
+        """);
+        Assert.Contains(errors2, e => e.Contains("互斥"));
+        Assert.Empty(p2.Rungs);
+    }
+
+    [Fact]
+    public void LadderXml_MultiWireRoundTrip()
+    {
+        // 同一梯级多列连线（接入 + 分支并存）：<Wire> 子元素逐个写出并往返一致
+        var program = new LadderProgram();
+        var rung = WireRung(1, WireKind.Sink);
+        rung.Wires[3] = WireKind.Branch;
+        rung.Contacts[2] = new LadderContact(ContactKind.No, Di(1));
+        program.Rungs.Add(rung);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("<Wire Col=\"1\" Kind=\"sink\"", xml);
+        Assert.Contains("<Wire Col=\"3\" Kind=\"branch\"", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(WireKind.Sink, parsed.Rungs[0].Wires[1]);
+        Assert.Equal(WireKind.Branch, parsed.Rungs[0].Wires[3]);
+        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[2]!.Value.Kind);
+    }
+
+    [Fact]
+    public async Task Wire_MultiColumns_SinkAndBranchOnSameRung()
+    {
+        // 红框场景：梯级 #2 第 2 列「接入」，穿过自身触点后在第 4 列再「分支」向下给梯级 #3
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(3));
+        var mid = WireRung(1, WireKind.Sink);
+        mid.Wires[3] = WireKind.Branch;
+        mid.Contacts[2] = new LadderContact(ContactKind.No, Di(1));
+        mid.Output = new LadderCoil(CoilKind.Coil, Coil(0));
+        var low = WireRung(3, WireKind.Sink);
+        low.Contacts[4] = new LadderContact(ContactKind.No, Di(2));
+        low.Output = new LadderCoil(CoilKind.Coil, Coil(2));
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        Assert.Empty(engine.Start());
+        // X00=1、X02=1，但 X01=0：中间梯级串联路径断开，第 4 列分支无电，#3 不得电
+        store.WriteDiscreteInput(0, true);
+        store.WriteDiscreteInput(2, true);
+        await WaitForAsync(() => engine.ScanCount >= 3);
+        Assert.False(store.ReadCoils(0, 1)[0]);
+        Assert.False(store.ReadCoils(2, 1)[0]);
+        // X01=1：#2 导通，分支携带 X01 之后的能流使 #3 也导通
+        store.WriteDiscreteInput(1, true);
+        await WaitForAsync(() => store.ReadCoils(2, 1)[0]);
+        Assert.True(store.ReadCoils(0, 1)[0]);
+        // X00=0：整条竖链失电
+        store.WriteDiscreteInput(0, false);
+        await WaitForAsync(() => !store.ReadCoils(2, 1)[0] && !store.ReadCoils(0, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public void Wire_InvalidColumn_StartCancelsAndReportsCascade()
+    {
+        // 梯级某列连线无效（分支列撞上触点）：取消启动并报错，其向下供电视为终止，下方同列接入随之悬挂一并报出
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        var bad = WireRung(1, WireKind.Sink);
+        bad.Wires[3] = WireKind.Branch;
+        bad.Contacts[3] = new LadderContact(ContactKind.No, Di(1));
+        var below = WireRung(3, WireKind.Sink);
+        program.Rungs.AddRange([src, bad, below]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("必须为空槽"));
+        Assert.Contains(errors, e => e.Contains("上方没有供电连线"));
+        Assert.False(engine.IsRunning);
+        Assert.True(bad.Enabled); // 取消启动不修改梯级状态
+        Assert.True(bad.HasWire);
+    }
+
+    [Fact]
+    public void Wire_InvalidRung_ClearsChain_LowerSameColumnMemberReported()
+    {
+        // 梯级因某列连线违规被判定无效时，其本身合法列的向下供电链也必须视为终止：
+        // 下方同列接入梯级不得凭残留链通过校验（否则启动后静默失电且无错误提示）
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        var mid = WireRung(1, WireKind.Sink); // 第 2 列接入本身合法（上方分支供电）
+        mid.Wires[3] = WireKind.Sink; // 第 4 列违规（上方无连线）→ 本梯级向下供电终止
+        var low = WireRung(1, WireKind.Sink); // 第 2 列接入随之悬挂，必须一并报出
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Equal(2, errors.Count(e => e.Contains("上方没有供电连线")));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public async Task Wire_Thru_PassesChainDown()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(9)); // 携带能流的梯级须有末端接收
+        // 中间梯级第 2 列为纯竖线「直通」：仅承载竖线向下延续，本格不放置元件与线圈
+        var mid = WireRung(1, WireKind.Thru);
+        var low = WireRung(1, WireKind.Sink);
+        low.Contacts[2] = new LadderContact(ContactKind.No, Di(3));
+        low.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        Assert.Empty(engine.Start());
+        store.WriteDiscreteInput(3, true);
+        // X00=1：竖线「直通」穿过中间梯级，为其下方接入梯级供电
+        store.WriteDiscreteInput(0, true);
+        await WaitForAsync(() => store.ReadCoils(1, 1)[0]);
+        // X00=0：线圈由 true 落回 false 只可能来自引擎观察到新电平后的扫描，无需固定延时赌时序
+        store.WriteDiscreteInput(0, false);
+        await WaitForAsync(() => !store.ReadCoils(1, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public async Task Wire_ThruRightOrContact_CanEnergizeCoil()
+    {
+        // 直通右侧的逻辑或触点不依赖上游能流即可自行注能：校验放行，线圈可经或位得电
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(9));
+        var mid = WireRung(1, WireKind.Thru);
+        mid.Contacts[2] = new LadderContact(ContactKind.Or, Di(1));
+        mid.Output = new LadderCoil(CoilKind.Coil, Coil(0));
+        var low = WireRung(1, WireKind.Sink);
+        low.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        Assert.Empty(engine.Start());
+        store.WriteDiscreteInput(1, true); // X01=1：或位注能，左侧路径虽被直通断开，线圈仍得电
+        await WaitForAsync(() => store.ReadCoils(0, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public void Wire_ThruBreaksSeriesPath_CoilRightOfThru_StartCancelsAndReports()
+    {
+        // 直通列断开左右路径：末端线圈位于其右侧永不得电，启动校验报断开区并取消
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(9));
+        var mid = WireRung(1, WireKind.Thru);
+        mid.Output = new LadderCoil(CoilKind.Coil, Coil(0)); // 线圈在直通列右侧：走不通
+        program.Rungs.AddRange([src, mid]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("末端线圈位于第 2 列直通连线右侧"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void Wire_SinkOverwrittenByNextSink_StartCancelsAndReports()
+    {
+        // 截图场景：#3 梯级第 2 列接入的能流未驱动任何元件、被第 4 列接入覆盖，
+        // 竖链末端没有接输出点，启动校验必须报出并取消
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[1] = WireKind.Branch;
+        src.Wires[3] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(9));
+        var mid = WireRung(1, WireKind.Thru);
+        mid.Wires[3] = WireKind.Thru;
+        var low = WireRung(1, WireKind.Sink);
+        low.Wires[3] = WireKind.Sink;
+        low.Output = new LadderCoil(CoilKind.Coil, Coil(1));
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("梯级3") && e.Contains("末端没有接输出点"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void Wire_DanglingChainEnd_StartCancelsAndReports()
+    {
+        // 截图场景：分支→直通→直通 竖链末端没有接入梯级接收，启动校验报向下悬空并取消启动
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var src = Rung((ContactKind.No, Di(0)));
+        src.Wires[3] = WireKind.Branch;
+        src.Output = new LadderCoil(CoilKind.Coil, Coil(9));
+        var mid = WireRung(3, WireKind.Thru);
+        var low = WireRung(3, WireKind.Thru); // 竖链底端：下方无接收梯级
+        program.Rungs.AddRange([src, mid, low]);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("梯级3") && e.Contains("向下悬空"));
+        Assert.False(engine.IsRunning);
+    }
+
+    [Fact]
+    public void Wire_ThruWithoutSourceAbove_StartCancelsAndReports()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var thru = WireRung(2, WireKind.Thru);
+        program.Rungs.Add(thru);
+        var engine = new LadderEngine(store, program);
+
+        List<string> errors = engine.Start();
+        Assert.Contains(errors, e => e.Contains("上方没有供电连线"));
+        Assert.False(engine.IsRunning);
+        Assert.True(thru.Enabled);
+        Assert.True(thru.HasWire);
+    }
+
+    [Fact]
+    public void LadderXml_WireThruRoundTrip()
+    {
+        var program = new LadderProgram();
+        var rung = WireRung(1, WireKind.Thru);
+        program.Rungs.Add(rung);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("<Wire Col=\"1\" Kind=\"thru\"", xml);
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(WireKind.Thru, parsed.Rungs[0].Wires[1]);
+    }
+
+    [Fact]
+    public void LadderXml_WireKindNone_SilentlyIgnoredAsNoWire()
+    {
+        // "none" 是 TryParseWire 的合法输入，语义即无连线：等同未声明，不报"元素无效"
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung><Wire Col="1" Kind="none"/><Contact Type="no" Target="X00"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Empty(errors);
+        Assert.False(parsed.Rungs[0].HasWire);
+        Assert.Equal(ContactKind.No, parsed.Rungs[0].Contacts[0]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_LegacyWireAttr_WithStrayPlaceholder_StillRepositions()
+    {
+        // 旧 Wire 属性格式从不写空槽占位：残留占位视为手写内容，剥离后仍按紧凑重排，
+        // 不因占位触发按列位直读而使触点撞上连线列被整梯级丢弃
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung Wire="1" WireKind="sink"><Contact Type="no" Target="X00"/><Contact Type="no" Target="X01"/><Contact Type=""/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Empty(errors);
+        var rung = parsed.Rungs[0];
+        Assert.Equal(WireKind.Sink, rung.Wires[1]);
+        Assert.Null(rung.Contacts[0]);
+        Assert.Null(rung.Contacts[1]); // 接入列左侧起排：跳过连线列
+        Assert.Equal(ContactKind.No, rung.Contacts[2]!.Value.Kind);
+        Assert.Equal(ContactKind.No, rung.Contacts[3]!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_LegacyWireAttr_ThruRightmost_ReportsMigrationHint()
+    {
+        // 旧紧凑布局最右连线为直通：触点无论排在直通左（结果被切断）还是右（无从取电）都落入新语义断开区，
+        // 重排无法保证合法，给出明确迁移提示
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung Wire="1" WireKind="thru"><Contact Type="no" Target="X00"/><Contact Type="no" Target="X01"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Contains(errors, e => e.Contains("最右连线为直通连线"));
+    }
+
+    [Fact]
+    public void LadderXml_NewFormatWire_PlaceholdersKeepColumnPositions()
+    {
+        // 新 <Wire> 子元素格式的占位是真实的列位表达：按列位直读，不重排
+        var (parsed, errors) = LadderXml.Parse("""
+        <LadderProgram>
+          <Rung><Wire Col="1" Kind="sink"/><Contact Type=""/><Contact Type=""/><Contact Type="no" Target="X00"/></Rung>
+        </LadderProgram>
+        """);
+        Assert.Empty(errors);
+        var rung = parsed.Rungs[0];
+        Assert.Equal(WireKind.Sink, rung.Wires[1]);
+        Assert.Null(rung.Contacts[0]);
+        Assert.Null(rung.Contacts[1]);
+        Assert.Equal(ContactKind.No, rung.Contacts[2]!.Value.Kind);
+    }
+
+    /// <summary>创建带单列并联连线的梯级（其余触点/线圈由调用方按需设置）。</summary>
+    static LadderRung WireRung(int col, WireKind kind)
+    {
+        var rung = new LadderRung();
+        rung.Wires[col] = kind;
+        return rung;
     }
 }

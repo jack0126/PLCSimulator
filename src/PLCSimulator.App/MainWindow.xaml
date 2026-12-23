@@ -78,12 +78,13 @@
 
         <!-- ============ 底部状态栏：运行状态 + 报文统计 + 操作提示 ============ -->
         <Border DockPanel.Dock="Bottom" Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
-                BorderThickness="0,1,0,0" Padding="12,5">
+                BorderThickness="0,1,0,0" Padding="12,0">
             <DockPanel>
                 <!-- 操作提示：与运行状态同行，靠右对齐 -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding HintText}" VerticalAlignment="Center"
                            Margin="16,0,0,0" Foreground="{DynamicResource HintFg}"
-                           FontSize="12" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right">
+                           FontSize="12" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding HintText}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Style.Triggers>
@@ -94,7 +95,7 @@
                         </Style>
                     </TextBlock.Style>
                 </TextBlock>
-                <StackPanel Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Margin="0,5">
                     <!-- 运行状态胶囊 -->
                     <Border CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1">
                         <Border.Style>
@@ -285,8 +286,9 @@
         <!-- ============ 中央标签区 ============ -->
         <TabControl x:Name="MainTabs" Margin="10,10,10,8" Background="Transparent" BorderThickness="0"
                     Padding="0" ItemContainerStyle="{StaticResource TabHeader}">
-            <TabItem Header="面板">
-                <views:PanelView DataContext="{Binding Panel}"/>
+            <TabItem Header="面板" x:Name="PanelTab">
+                <views:PanelView x:Name="PanelViewControl" DataContext="{Binding Panel}"
+                                 PopoutRequested="OnPanelPopoutRequested"/>
             </TabItem>
             <TabItem Header="梯形图">
                 <views:LadderView DataContext="{Binding Ladder}"/>

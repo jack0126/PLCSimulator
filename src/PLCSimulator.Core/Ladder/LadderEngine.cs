@@ -80,23 +80,38 @@ public sealed class LadderEngine
     /// <summary>历次扫描平均耗时（ms，未扫描过为 0）。</summary>
     public double AvgScanMs => _avgScanUs / 1000.0;
 
-    /// <summary>启动扫描：先为全部集合的自定义变量分配真实地址并解析梯级中的 $引用（错误以文本返回，
+    /// <summary>启动扫描：先做连通性校验（<see cref="LadderConnectivity"/>；<paramref name="connectivityPrechecked"/>
+    /// 为 true 时信任调用方刚做过同样校验、跳过重复执行），存在连不通的路线时取消启动——
+    /// 不改动任何梯级状态、不进入运行，错误列表原样返回（调用方按 <see cref="IsRunning"/> 判断是否启动成功）；
+    /// 通过后为全部集合的自定义变量分配真实地址并解析梯级中的 $引用（错误以文本返回，
     /// 引用无法解析的梯级自动停用），随后边沿记忆置为未知、耗时统计清零并开后台循环任务；已运行时为空操作。</summary>
-    public List<string> Start()
+    public List<string> Start(bool connectivityPrechecked = false)
     {
         var errors = new List<string>();
         if (IsRunning)
         {
             return errors;
         }
+        if (!connectivityPrechecked)
+        {
+            foreach (LadderProgram program in _programs)
+            {
+                errors.AddRange(LadderConnectivity.Validate(program));
+            }
+            if (errors.Count > 0)
+            {
+                return errors; // 连不通的路线：取消启动
+            }
+        }
         errors.AddRange(AllocateVariables());
         _cts = new CancellationTokenSource();
+        CancellationToken ct = _cts.Token; // 循环任务捕获令牌快照：StopAsync 紧随 Start 时可能先把 _cts 置空，lambda 再读字段会 NRE
         _edgePrev = null; // 重新启动时边沿记忆置为未知，首个周期按当前信号建立基线，不产生伪边沿
         _lastScanUs = 0;
         _avgScanUs = 0;
         _scanCount = 0; // 耗时统计随启动清零
         IsRunning = true;
-        _loop = Task.Run(() => LoopAsync(_cts.Token));
+        _loop = Task.Run(() => LoopAsync(ct));
         return errors;
     }
 
@@ -136,7 +151,7 @@ public sealed class LadderEngine
             for (int i = 0; i < program.Rungs.Count; i++)
             {
                 LadderRung rung = program.Rungs[i];
-                bool TryResolve(string? name, bool needWord, out TargetRef target, out string error)
+                bool TryResolve(string? name, bool needWord, bool bitMustBeCoil, bool wordMustBeHr, out TargetRef target, out string error)
                 {
                     target = default;
                     error = "";
@@ -156,6 +171,16 @@ public sealed class LadderEngine
                         error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
                         return false;
                     }
+                    if (!needWord && bitMustBeCoil && variable.Area != LadderVarArea.Y)
+                    {
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（Y）";
+                        return false;
+                    }
+                    if (needWord && wordMustBeHr && variable.Area != LadderVarArea.HR)
+                    {
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（HR）";
+                        return false;
+                    }
                     target = new TargetRef(variable.ToDataArea(), variable.Address);
                     return true;
                 }
@@ -165,7 +190,7 @@ public sealed class LadderEngine
                     {
                         continue;
                     }
-                    if (TryResolve(contact.Variable, needWord: contact.Kind == ContactKind.Cmp, out TargetRef target, out string contactError))
+                    if (TryResolve(contact.Variable, needWord: contact.Kind == ContactKind.Cmp, bitMustBeCoil: false, wordMustBeHr: false, out TargetRef target, out string contactError))
                     {
                         rung.Contacts[s] = contact with { Target = target };
                     }
@@ -180,7 +205,7 @@ public sealed class LadderEngine
                     var resolved = output;
                     if (output.Variable is not null)
                     {
-                        if (TryResolve(output.Variable, needWord: output.Kind.IsWordOp(), out TargetRef target, out string targetError))
+                        if (TryResolve(output.Variable, needWord: output.Kind.IsWordOp(), bitMustBeCoil: !output.Kind.IsWordOp(), wordMustBeHr: output.Kind.IsWordOp(), out TargetRef target, out string targetError))
                         {
                             resolved = resolved with { Target = target };
                         }
@@ -192,7 +217,7 @@ public sealed class LadderEngine
                     }
                     if (rung.Enabled && output.OperandVariable is not null)
                     {
-                        if (TryResolve(output.OperandVariable, needWord: true, out TargetRef operand, out string operandError))
+                        if (TryResolve(output.OperandVariable, needWord: true, bitMustBeCoil: false, wordMustBeHr: false, out TargetRef operand, out string operandError))
                         {
                             resolved = resolved with { RegisterOperand = operand };
                         }
@@ -267,17 +292,22 @@ public sealed class LadderEngine
         {
             List<LadderRung> rungs = _programs[pi].Rungs;
             var programResults = new LadderScanResult[rungs.Count];
+            // 并联连线竖线状态（按列）：wireActive=上方同列链是否连续，wirePower=竖线当前携带的能流
+            var wireActive = new bool[LadderRung.ContactSlots];
+            var wirePower = new bool[LadderRung.ContactSlots];
             for (int i = 0; i < rungs.Count; i++)
             {
                 LadderRung rung = rungs[i];
                 int edgeBase = (rungBase + i) * LadderRung.ContactSlots;
                 var slotLit = new bool[LadderRung.ContactSlots];
                 bool power = false;
+                var wireLit = new bool[LadderRung.ContactSlots];
+                var wireOut = new bool[LadderRung.ContactSlots];
                 if (rung.Enabled)
                 {
                     try
                     {
-                        power = EvaluateRung(rung, slotLit, _edgePrev, edgeBase);
+                        power = EvaluateRung(rung, slotLit, _edgePrev, edgeBase, wireActive, wirePower, wireOut);
                     }
                     catch (Exception ex)
                     {
@@ -293,7 +323,34 @@ public sealed class LadderEngine
                     // 跳过期间信号变化不可见，再启用后首周期只重建基线，避免伪边沿/漏边沿
                     Array.Clear(_edgePrev, edgeBase, LadderRung.ContactSlots);
                 }
-                programResults[i] = new LadderScanResult { SlotLit = slotLit, OutputLit = power };
+                if (!rung.Enabled)
+                {
+                    Array.Clear(wireOut); // 停用/故障梯级不取能：分支列下方竖线失电
+                }
+                // 按列推进竖链：分支取本梯级该列能流向下；接入并向下直通；接入终止；无连线列断链
+                for (int c = 0; c < LadderRung.ContactSlots; c++)
+                {
+                    switch (rung.Wires[c])
+                    {
+                        case WireKind.Branch:
+                            wirePower[c] = wireOut[c];
+                            wireActive[c] = true;
+                            wireLit[c] = wireOut[c];
+                            break;
+                        case WireKind.SinkThru:
+                        case WireKind.Thru:
+                            wireLit[c] = wireActive[c] && wirePower[c]; // 竖线穿过本格向下延续：携带值不变（两者左右能流差异在梯级求值阶段处理）
+                            break;
+                        case WireKind.Sink:
+                            wireLit[c] = wireActive[c] && wirePower[c];
+                            wireActive[c] = false; // ┗ 无向下线头：链在此终止
+                            break;
+                        default:
+                            wireActive[c] = false;
+                            break;
+                    }
+                }
+                programResults[i] = new LadderScanResult { SlotLit = slotLit, OutputLit = power, WireLit = wireLit };
             }
             results[pi] = programResults;
             rungBase += rungs.Count;
@@ -307,15 +364,45 @@ public sealed class LadderEngine
     }
 
     /// <summary>求值一个梯级：串联触点能流 + 线圈写入，同时填充 UI 导通显示。
-    /// edgePrev/edgeBase 提供该梯级各触点槽的边沿记忆。</summary>
-    private bool EvaluateRung(LadderRung rung, bool[] slotLit, byte[] edgePrev, int edgeBase)
+    /// edgePrev/edgeBase 提供该梯级各触点槽的边沿记忆。
+    /// 梯级含接入列（Sink/SinkThru）时：最左接入列左侧槽位与左母线通路断开，接入列能流由上方竖线
+    /// （wireActive/wirePower）注入；分支列（Branch）把该格当前能流经 wireOut 带回，供竖线向下传递；
+    /// 直通列（Thru）仅延续竖线，断开本梯级左右串联路径（其右侧元件须再有接入列从上方注入才能得电）。
+    /// 同一梯级可并存多列连线，各列独立。</summary>
+    private bool EvaluateRung(LadderRung rung, bool[] slotLit, byte[] edgePrev, int edgeBase, bool[] wireActive, bool[] wirePower, bool[] wireOut)
     {
         bool power = true;
+        Array.Clear(wireOut);
+        WireKind[] wires = rung.Wires;
+        int firstSink = rung.FirstSinkColumn();
         for (int s = 0; s < rung.Contacts.Length; s++)
         {
+            if (firstSink >= 0 && s < firstSink)
+            {
+                // 最左接入列左侧：通路被竖线断开，元件不带电；边沿记忆置为未知（解除连线后可重建基线）
+                slotLit[s] = false;
+                edgePrev[edgeBase + s] = 0;
+                continue;
+            }
+            if (wires[s] is WireKind.Sink or WireKind.SinkThru)
+            {
+                power = wireActive[s] && wirePower[s]; // 接入列：能流改由上方竖线注入（空列已由启动校验保证）
+                slotLit[s] = power;
+                continue;
+            }
+            if (wires[s] == WireKind.Thru)
+            {
+                power = false; // 直通列：竖线仅上下连通，本梯级左右串联路径在此断开（接入列从上方重新注入）
+                slotLit[s] = false;
+                continue;
+            }
             if (rung.Contacts[s] is not { } contact || contact.Kind == ContactKind.None)
             {
                 slotLit[s] = power; // 空槽直通
+                if (wires[s] == WireKind.Branch)
+                {
+                    wireOut[s] = power; // 分支列：竖线在连线格处取能流
+                }
                 continue;
             }
             if (contact.Kind == ContactKind.Inv)
@@ -422,18 +509,16 @@ public sealed class LadderEngine
         _ => throw new InvalidOperationException($"比较/运算元件操作数只支持寄存器区（IR/HR），当前 {target}"),
     };
 
+    /// <summary>寄存器操作线圈（含赋值）只允许写保持寄存器区 HR；IR 仅可作为读取操作数（模型外状态如手改 XML 绕过校验时抛异常）。</summary>
     private void WriteWord(TargetRef target, ushort value)
     {
         switch (target.Area)
         {
-            case DataArea.InputRegister:
-                _store.WriteInputRegister(target.Address, value);
-                break;
             case DataArea.HoldingRegister:
                 _store.WriteRegister(target.Address, value);
                 break;
             default:
-                throw new InvalidOperationException($"寄存器操作线圈目标只支持寄存器区（IR/HR），当前 {target}");
+                throw new InvalidOperationException($"赋值/运算线圈目标只支持保持寄存器区（HR），当前 {target}");
         }
     }
 
@@ -462,6 +547,7 @@ public sealed class LadderEngine
         _ => throw new InvalidOperationException($"梯形图元件只支持位区（X=di / Y=coil），当前 {target}"),
     };
 
+    /// <summary>位线圈（coil/set/rst）只允许写线圈区 Y；X 区仅可读取，作为输出目标属模型外状态（如手改 XML 绕过校验）。</summary>
     private void WriteBit(TargetRef target, bool value)
     {
         switch (target.Area)
@@ -469,11 +555,8 @@ public sealed class LadderEngine
             case DataArea.Coil:
                 _store.WriteCoil(target.Address, value);
                 break;
-            case DataArea.DiscreteInput:
-                _store.WriteDiscreteInput(target.Address, value);
-                break;
             default:
-                throw new InvalidOperationException($"梯形图元件只支持位区（X=di / Y=coil），当前 {target}");
+                throw new InvalidOperationException($"线圈/置位/复位输出只支持线圈区（Y），当前 {target}");
         }
     }
 }

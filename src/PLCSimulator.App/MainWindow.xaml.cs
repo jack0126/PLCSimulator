@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using PLCSimulator.App.ViewModels;
 using PLCSimulator.App.Views;
@@ -11,6 +12,7 @@ public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
     private readonly DispatcherTimer _timer;
+    private Window? _panelPopupWindow;
 
     public MainWindow()
     {
@@ -32,6 +34,62 @@ public partial class MainWindow : Window
         };
         _timer.Tick += (_, _) => OnTick();
         _timer.Start();
+    }
+
+    /// <summary>
+    /// 面板弹出/回收：把 PanelViewControl 实例整体迁移到独立窗口（同一实例，状态与绑定不丢），
+    /// 独立窗口关闭后再迁回面板 Tab。弹出期间面板 Tab 显示占位提示。
+    /// </summary>
+    private void OnPanelPopoutRequested(object? sender, EventArgs e)
+    {
+        // 已弹出（如主窗口内按钮被复用触发）：仅激活既有窗口
+        if (_panelPopupWindow != null)
+        {
+            if (_panelPopupWindow.WindowState == WindowState.Minimized)
+                _panelPopupWindow.WindowState = WindowState.Normal;
+            _panelPopupWindow.Activate();
+            return;
+        }
+
+        // 显式固化 DataContext：脱离主窗口视觉树后 {Binding Panel} 的继承上下文会失效；
+        // 独立窗口自身 DataContext 设为主 VM，保证视图内 AncestorType=Window 的绑定（复位按钮）仍可用
+        PanelViewControl.SetCurrentValue(DataContextProperty, _viewModel.Panel);
+        PanelViewControl.SetPopoutButtonVisible(false);
+
+        var placeholder = new TextBlock
+        {
+            Text = "面板已弹出到独立窗口，关闭该窗口后自动恢复显示。",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            FontSize = 13,
+        };
+        placeholder.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
+        PanelTab.Content = placeholder;
+
+        var popup = new Window
+        {
+            Title = "面板 · 独立窗口",
+            Owner = null,
+            Width = 1100,
+            Height = 620,
+            MinWidth = 1100,
+            MaxWidth = 1100,
+            MinHeight = 480,
+            Padding = new Thickness(5),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = true,
+            DataContext = _viewModel,
+        };
+        popup.SetResourceReference(BackgroundProperty, "WindowBg");
+        popup.Closed += (_, _) =>
+        {
+            _panelPopupWindow = null;
+            PanelTab.Content = PanelViewControl;
+            PanelViewControl.SetPopoutButtonVisible(true);
+        };
+        popup.Content = PanelViewControl;
+        _panelPopupWindow = popup;
+        popup.Show();
     }
 
     private void OnTick()
@@ -78,6 +136,9 @@ public partial class MainWindow : Window
                 return;
             }
         }
+        // 弹出窗口已解除 Owner 关联，不会随主窗口级联关闭，这里显式关闭；
+        // 放在取消检查之后，用户取消退出时弹出窗口不受影响
+        _panelPopupWindow?.Close();
         base.OnClosing(e);
     }
 

@@ -7,22 +7,97 @@
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource WindowBg}">
+    <Window.Resources>
+        <!-- 地址建议菜单条目：候选值 + 区类型说明（命中态优先于悬停态，后置 Trigger 覆盖前置） -->
+        <DataTemplate x:Key="SuggestItemTemplate">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding Value}" FontSize="13" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Hint}" FontSize="11" Margin="12,0,0,0"
+                           Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+        <Style TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBg}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectionBg}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- 建议弹层骨架（与 ComboBox 下拉同视觉规范）：阴影层、弹层边框与候选列表抽为共享样式，
+             Target / Operand 两处 Popup 共用，视觉调整只改此处；弹层结构仅剩 Grid 边距需两处一致 -->
+        <Style x:Key="SuggestShadowBorder" TargetType="Border">
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="#22000000"/>
+            <Setter Property="Margin" Value="1,2,1,-6"/>
+            <Setter Property="Effect">
+                <Setter.Value>
+                    <BlurEffect Radius="8"/>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="SuggestDropDownBorder" TargetType="Border">
+            <Setter Property="MaxHeight" Value="188"/>
+            <Setter Property="Background" Value="{DynamicResource DropdownBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Padding" Value="0,4"/>
+            <Setter Property="SnapsToDevicePixels" Value="True"/>
+        </Style>
+        <Style x:Key="SuggestListStyle" TargetType="ListBox">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="ItemTemplate" Value="{StaticResource SuggestItemTemplate}"/>
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Standard"/>
+        </Style>
+    </Window.Resources>
     <StackPanel Margin="14" TextElement.Foreground="{DynamicResource Ink}">
         <TextBlock Text="元件类型"/>
         <ComboBox SelectedValuePath="Key" Margin="0,4,0,0"
-                  ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding SelectedKind}">
-            <ComboBox.ItemTemplate>
-                <DataTemplate>
-                    <TextBlock Text="{Binding Label}"/>
-                </DataTemplate>
-            </ComboBox.ItemTemplate>
-        </ComboBox>
+                  ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding SelectedKind}"
+                  ItemTemplate="{StaticResource LadderTypeOptionTemplate}"/>
 
         <TextBlock Text="{Binding TargetLabelText}" TextWrapping="Wrap" Margin="0,10,0,0"
                    Visibility="{Binding ShowAddress, Converter={StaticResource BoolToVis}}"/>
-        <TextBox Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
+        <TextBox x:Name="TargetBox" Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
                  Height="30" Padding="8,0"
                  Visibility="{Binding ShowAddress, Converter={StaticResource BoolToVis}}"/>
+        <Popup x:Name="TargetPopup" PlacementTarget="{Binding ElementName=TargetBox}" Placement="Bottom"
+               AllowsTransparency="True" Focusable="False" StaysOpen="False" PopupAnimation="Fade">
+            <!-- 骨架样式（阴影/弹层/列表）在 Window.Resources 中共享，仅外层 Grid 边距需与 OperandPopup 保持一致 -->
+            <Grid Margin="0,4,0,14">
+                <Grid VerticalAlignment="Top">
+                    <Border Style="{StaticResource SuggestShadowBorder}"/>
+                    <Border Style="{StaticResource SuggestDropDownBorder}"
+                            Width="{Binding ActualWidth, ElementName=TargetBox}">
+                        <ListBox x:Name="TargetList" Style="{StaticResource SuggestListStyle}"/>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Popup>
         <TextBlock Text="{Binding AddressTipText}" FontSize="11" Foreground="{DynamicResource InkSoft}"
                    TextWrapping="Wrap" Margin="0,4,0,0"
                    Visibility="{Binding HasAddressTip, Converter={StaticResource BoolToVis}}"/>
@@ -38,8 +113,20 @@
         </ComboBox>
 
         <TextBlock Text="操作数寄存器（可选，IR00 / HR00；留空用常量）" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding ShowArith, Converter={StaticResource BoolToVis}}"/>
-        <TextBox Text="{Binding OperandText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
+        <TextBox x:Name="OperandBox" Text="{Binding OperandText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
                  Height="30" Padding="8,0" Visibility="{Binding ShowArith, Converter={StaticResource BoolToVis}}"/>
+        <Popup x:Name="OperandPopup" PlacementTarget="{Binding ElementName=OperandBox}" Placement="Bottom"
+               AllowsTransparency="True" Focusable="False" StaysOpen="False" PopupAnimation="Fade">
+            <Grid Margin="0,4,0,14">
+                <Grid VerticalAlignment="Top">
+                    <Border Style="{StaticResource SuggestShadowBorder}"/>
+                    <Border Style="{StaticResource SuggestDropDownBorder}"
+                            Width="{Binding ActualWidth, ElementName=OperandBox}">
+                        <ListBox x:Name="OperandList" Style="{StaticResource SuggestListStyle}"/>
+                    </Border>
+                </Grid>
+            </Grid>
+        </Popup>
 
         <StackPanel Visibility="{Binding ShowValue, Converter={StaticResource BoolToVis}}">
             <TextBlock Text="{Binding ValueLabelText}" TextWrapping="Wrap" Margin="0,10,0,0"/>
@@ -54,7 +141,7 @@
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button Content="确定" Command="{Binding ConfirmCommand}" Style="{StaticResource PrimaryButton}"
-                    Height="30" Padding="14,0" Margin="0,0,8,0"/>
+                    Height="30" Padding="14,0" Margin="0,0,8,0" IsDefault="True"/>
             <Button Content="取消" IsCancel="True" Height="30" Padding="14,0"/>
         </StackPanel>
     </StackPanel>

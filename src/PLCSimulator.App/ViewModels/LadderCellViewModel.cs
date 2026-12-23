@@ -16,6 +16,13 @@ public partial class LadderCellViewModel : ObservableObject
         Rung = rung;
         Slot = slot;
         EditCommand = new RelayCommand(() => _parent.RequestEdit(this));
+        PickKindCommand = new RelayCommand<string?>(key =>
+        {
+            if (key is not null)
+            {
+                _parent.RequestPickKind(this, key);
+            }
+        });
     }
 
     /// <summary>所属梯级视图模型。</summary>
@@ -51,6 +58,30 @@ public partial class LadderCellViewModel : ObservableObject
     [ObservableProperty]
     private bool _isLit;
 
+    // WireRole 显示角色取值常量（连线角色是梯级级模型状态的展示映射，"" 表示无连线）
+    /// <summary>分支（左→右供电并向下传递）。</summary>
+    public const string RoleBranch = "src";
+    /// <summary>接入（从上取电给右，链到此为止）。</summary>
+    public const string RoleSink = "sink";
+    /// <summary>接入并向下。</summary>
+    public const string RoleSinkThru = "both";
+    /// <summary>直通（竖线仅上下穿过本格，左右不通）。</summary>
+    public const string RoleThru = "thru";
+
+    /// <summary>并联连线角色（由父 VM 按模型刷新）："" 无连线 / "src" 分支 / "sink" 接入 / "both" 接入并向下 / "thru" 直通。</summary>
+    [ObservableProperty]
+    private string _wireRole = "";
+
+    /// <summary>模型连线类型 → 显示角色（None → ""）。</summary>
+    public static string RoleFromWire(WireKind kind) => kind switch
+    {
+        WireKind.Branch => RoleBranch,
+        WireKind.Sink => RoleSink,
+        WireKind.SinkThru => RoleSinkThru,
+        WireKind.Thru => RoleThru,
+        _ => "",
+    };
+
     /// <summary>元件拖拽中是否悬停在本格上（仅空格作为合法落点时为 true，用于落点高亮）。</summary>
     [ObservableProperty]
     private bool _isDragOver;
@@ -58,40 +89,59 @@ public partial class LadderCellViewModel : ObservableObject
     /// <summary>打开本槽单元格编辑对话框（经父 VM 统一处理校验与回写）。</summary>
     public RelayCommand EditCommand { get; }
 
-    /// <summary>是否空槽（无元件类型）。</summary>
-    public bool IsEmpty => Kind.Length == 0;
+    /// <summary>右键快速菜单选择元件类型（键为 LadderKinds 记法或 wire-* 连线键）。</summary>
+    public RelayCommand<string?> PickKindCommand { get; }
 
-    /// <summary>元件图形文本（梯形图符号，如 ─┤ ├─ / ──(S)──；空槽显示直通横线）。</summary>
-    public string Glyph => Kind switch
+    /// <summary>右键快速菜单选项（触点槽/线圈槽各自列表，与编辑对话框同源）。</summary>
+    public IReadOnlyList<TypeOption> TypeOptions => LadderCellEditViewModel.OptionsFor(IsOutput);
+
+    /// <summary>是否空槽（无元件且非连线格；连线格不可拖入元件）。</summary>
+    public bool IsEmpty => Kind.Length == 0 && WireRole.Length == 0;
+
+    /// <summary>是否为并联连线格（取能流或接入）。</summary>
+    public bool IsWire => WireRole.Length > 0;
+
+    /// <summary>元件图形文本（梯形图符号，如 ─┤ ├─ / ──(S)──；空槽显示直通横线；连线格显示竖线节点，
+    /// 成员格左侧无横线——左母线到连线槽的通路已断开）。</summary>
+    public string Glyph => WireRole switch
     {
-        LadderKinds.No when !IsOutput => "─┤ ├─",
-        LadderKinds.Nc when !IsOutput => "─┤/├─",
-        LadderKinds.Re => "─┤↑├─",
-        LadderKinds.Fe => "─┤↓├─",
-        LadderKinds.Cmp => $"─┤{Symbol}├─",
-        LadderKinds.Inv => "─┤N├─",
-        LadderKinds.Or => "─┤OR├─",
-        LadderKinds.Coil => "──( )──",
-        LadderKinds.Set => "──(S)──",
-        LadderKinds.Rst => "──(R)──",
-        LadderKinds.Mov => "──(=)──",
-        LadderKinds.Add => "──(+)──",
-        LadderKinds.Sub => "──(−)──",
-        LadderKinds.Mul => "──(×)──",
-        LadderKinds.Div => "──(÷)──",
-        LadderKinds.Mod => "──(%)──",
-        _ => IsOutput ? "──( )──" : "───────",
+        RoleBranch => "──┬──",
+        RoleSinkThru => "  ┣──",
+        RoleSink => "  ┗──",
+        RoleThru => "  │  ",
+        _ => Kind switch
+        {
+            LadderKinds.No when !IsOutput => "─┤ ├─",
+            LadderKinds.Nc when !IsOutput => "─┤/├─",
+            LadderKinds.Re => "─┤↑├─",
+            LadderKinds.Fe => "─┤↓├─",
+            LadderKinds.Cmp => $"─┤{Symbol}├─",
+            LadderKinds.Inv => "─┤N├─",
+            LadderKinds.Or => "─┤OR├─",
+            LadderKinds.Coil => "──( )──",
+            LadderKinds.Set => "──(S)──",
+            LadderKinds.Rst => "──(R)──",
+            LadderKinds.Mov => "──(=)──",
+            LadderKinds.Add => "──(+)──",
+            LadderKinds.Sub => "──(−)──",
+            LadderKinds.Mul => "──(×)──",
+            LadderKinds.Div => "──(÷)──",
+            LadderKinds.Mod => "──(%)──",
+            _ => IsOutput ? "──( )──" : "───────",
+        },
     };
 
-    /// <summary>第二行文本：比较/运算元件显示"操作数 符号 值"，取反显示"取反"，其余显示地址。</summary>
-    public string ValueText => Kind switch
-    {
-        LadderKinds.Cmp => $"{Target} {Symbol} {CmpValue}",
-        LadderKinds.Inv => "能流取反",
-        LadderKinds.Mov or LadderKinds.Add or LadderKinds.Sub or LadderKinds.Mul or LadderKinds.Div or LadderKinds.Mod
-            => $"{Target} {ArithAssign} {OperandText}",
-        _ => Target,
-    };
+    /// <summary>第二行文本：比较/运算元件显示"操作数 符号 值"，取反显示"取反"，其余显示地址；连线格不加注释文字。</summary>
+    public string ValueText => WireRole.Length > 0
+        ? ""
+        : Kind switch
+        {
+            LadderKinds.Cmp => $"{Target} {Symbol} {CmpValue}",
+            LadderKinds.Inv => "能流取反",
+            LadderKinds.Mov or LadderKinds.Add or LadderKinds.Sub or LadderKinds.Mul or LadderKinds.Div or LadderKinds.Mod
+                => $"{Target} {ArithAssign} {OperandText}",
+            _ => Target,
+        };
 
     private string ArithAssign => Kind switch
     {
@@ -113,6 +163,14 @@ public partial class LadderCellViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(Glyph));
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(ValueText));
+    }
+
+    partial void OnWireRoleChanged(string value)
+    {
+        OnPropertyChanged(nameof(Glyph));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(IsWire));
         OnPropertyChanged(nameof(ValueText));
     }
 

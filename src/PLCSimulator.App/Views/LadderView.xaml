@@ -136,14 +136,27 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <DataTemplate x:Key="LadderCellTemplate">            <Button Style="{StaticResource LadderCellButton}"
-                    Command="{Binding EditCommand}" ToolTip="点击编辑元件；按住有元件的格拖动可移动到空格">
+        <DataTemplate x:Key="LadderCellTemplate">
+            <Button Style="{StaticResource LadderCellButton}"
+                    b:DoubleClickBehavior.Command="{Binding EditCommand}" ToolTip="双击编辑元件；右键快速选择类型；按住有元件或并联连线的格拖动可移动到空格">
+                <Button.InputBindings>
+                    <!-- 键盘激活入口：聚焦后 Enter/空格 打开编辑窗口，与鼠标双击等效 -->
+                    <KeyBinding Key="Enter" Command="{Binding EditCommand}"/>
+                    <KeyBinding Key="Space" Command="{Binding EditCommand}"/>
+                </Button.InputBindings>
+                <Button.ContextMenu>
+                    <!-- 样式定义在 Themes/Controls.xaml：圆角投影弹层 + 图标行 + 分组分隔线 -->
+                    <ContextMenu ItemsSource="{Binding TypeOptions}"
+                                 Style="{StaticResource LadderPickMenu}"
+                                 ItemContainerStyle="{StaticResource LadderPickMenuItem}"/>
+                </Button.ContextMenu>
                 <StackPanel>
                     <TextBlock Text="{Binding Glyph}" FontFamily="Consolas" FontSize="14"
                                HorizontalAlignment="Center" TextAlignment="Center"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                     <TextBlock Text="{Binding ValueText}" FontSize="10" Margin="0,1,0,0"
                                HorizontalAlignment="Center" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                 </StackPanel>
             </Button>
@@ -252,6 +265,13 @@
                             <TextBlock Text=" 载入 XML" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
+                    <Button Command="{Binding ReloadCommand}" Padding="12,5" Margin="8,0,0,0"
+                            ToolTip="从 Ladders 目录的文件重新载入当前集合，丢弃未保存的修改">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 重新载入" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Border CornerRadius="11" Padding="10,3" Margin="20,0,0,0" VerticalAlignment="Center"
                             Background="{DynamicResource StatusIdleBg}" BorderBrush="{DynamicResource StatusIdleBorder}" BorderThickness="1">
                         <StackPanel Orientation="Horizontal">
@@ -355,10 +375,10 @@
                                         <ComboBox Width="80" DockPanel.Dock="Left"
                                               Style="{StaticResource VarFieldComboBox}"
                                               ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}"
-                                              ToolTip="变量类型：X=离散输入 / Y=线圈 / IR=输入寄存器 / HR=保持寄存器"/>
+                                              ToolTip="变量类型：Y=线圈 / HR=保持寄存器"/>
                                         <Rectangle Width="1" DockPanel.Dock="Left" Fill="{DynamicResource Line}" Margin="1,0"/>
                                     <!-- 变量名：默认只读且不可聚焦，双击进入编辑，失焦恢复只读 -->
-                                    <TextBox Width="160" DockPanel.Dock="Left" Padding="2,0" VerticalContentAlignment="Center" MaxLength="50"
+                                    <TextBox Width="160" DockPanel.Dock="Left" Padding="2,0" VerticalContentAlignment="Center" MaxLength="24"
                                              Style="{StaticResource VarFieldTextBox}"
                                              IsReadOnly="True" Focusable="False" Cursor="Arrow"
                                              PreviewMouseDown="VarField_PreviewMouseDown" LostFocus="VarField_LostFocus" KeyDown="VarField_KeyDown"

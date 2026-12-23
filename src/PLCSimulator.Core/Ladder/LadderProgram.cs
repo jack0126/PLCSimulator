@@ -27,6 +27,22 @@ public enum CmpOp
     Le = 5,
 }
 
+/// <summary>并联连线格类型（跨梯级竖线的节点形态，连线槽必须为空槽；左→右直通即空槽，无需连线。
+/// 同一梯级允许多列连线并存，如某列「接入」再于另一列「分支」向下）：
+/// Branch=分支（左→右供电，同时把本列能流向下传递）；
+/// Sink=接入（从上取电给右，左母线通路断开，链到此为止）；
+/// SinkThru=接入并向下（从上取电给右，竖线继续向下传递）；
+/// Thru=直通（竖线从上到下穿过本格并延续向下，同时断开本梯级左右串联路径：
+/// 该列右侧元件须再有接入列从上方注入才能得电）。</summary>
+public enum WireKind
+{
+    None = 0,
+    Branch = 1,
+    Sink = 2,
+    SinkThru = 3,
+    Thru = 4,
+}
+
 /// <summary>线圈类型：普通输出 / 置位 / 复位 / 加 / 减 / 乘 / 除 / 求余 / 赋值。</summary>
 public enum CoilKind
 {
@@ -60,8 +76,8 @@ public readonly record struct LadderContact(
     int CompareValue = 0,
     string? Variable = null);
 
-/// <summary>线圈：coil/set/rst 目标为位区（X/Y）；寄存器操作线圈（运算/赋值）目标为寄存器区（IR/HR），
-/// 操作数取 RegisterOperand（寄存器）或 ConstOperand（常量，RegisterOperand 为 null 时）。
+/// <summary>线圈：coil/set/rst 目标只允许线圈区（Y）；寄存器操作线圈（运算/赋值）目标只允许保持寄存器区（HR），
+/// 操作数取 RegisterOperand（IR/HR 寄存器）或 ConstOperand（常量，RegisterOperand 为 null 时）。
 /// Variable/OperandVariable 非 null 时表示目标/操作数为 $变量名（引擎启动时回写真实地址）。</summary>
 public readonly record struct LadderCoil(
     CoilKind Kind,
@@ -91,6 +107,17 @@ public sealed class LadderRung
 
     /// <summary>梯级说明文字（仅展示用，不参与扫描；随 XML 持久化，空串表示未填写）。</summary>
     public string Comment { get; set; } = "";
+
+    /// <summary>按列的并联连线（下标=触点槽列号），None 表示该列无连线；连线槽必须为空槽（不放触点），
+    /// 同一梯级可多列并存。</summary>
+    public WireKind[] Wires { get; } = new WireKind[ContactSlots];
+
+    /// <summary>本梯级是否存在至少一列并联连线。</summary>
+    public bool HasWire => Array.Exists(Wires, static k => k != WireKind.None);
+
+    /// <summary>最左接入型连线（Sink/SinkThru）的列号，无接入列时为 -1。
+    /// 该列左侧与左母线通路断开（引擎求值、连通性校验、XML 重排共用判定）。</summary>
+    public int FirstSinkColumn() => Array.FindIndex(Wires, static k => k is WireKind.Sink or WireKind.SinkThru);
 }
 
 /// <summary>梯形图程序（集合）：具名的梯级列表，多个集合按列表顺序全部参与扫描。</summary>
@@ -114,4 +141,7 @@ public sealed class LadderScanResult
 
     /// <summary>线圈端是否有功率（梯级能流结果）。</summary>
     public bool OutputLit { get; set; }
+
+    /// <summary>本梯级各列并联连线格是否有电流过（按列，无连线列恒 false）。</summary>
+    public bool[] WireLit { get; set; } = new bool[LadderRung.ContactSlots];
 }

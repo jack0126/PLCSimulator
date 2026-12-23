@@ -39,6 +39,23 @@ public sealed class LadderRungDto
 
     /// <summary>梯级说明（未填写为 null，保存时不写属性）。</summary>
     public string? Comment { get; set; }
+
+    /// <summary>并联连线列表（对应 <c>&lt;Wire&gt;</c> 子元素；旧单列属性格式载入时归入此列表）。</summary>
+    public List<LadderWireDto> Wires { get; set; } = new();
+
+    /// <summary>连线是否来自旧单列 Wire 属性格式（仅解析端内部使用，不落盘）。
+    /// 旧属性格式从不写空槽占位，占位即手写残留——供 ToModel 区分紧凑/按列位布局。</summary>
+    public bool WiresFromLegacyAttribute { get; set; }
+}
+
+/// <summary>并联连线传输对象（对应 <c>&lt;Wire&gt;</c> 元素）。</summary>
+public sealed class LadderWireDto
+{
+    /// <summary>所在触点槽列序号（0 起）。</summary>
+    public int Col { get; set; }
+
+    /// <summary>连线类型文本：branch / sink / sinkthru / thru。</summary>
+    public string Kind { get; set; } = "";
 }
 
 /// <summary>触点传输对象（对应 <c>&lt;Contact&gt;</c> 元素）。</summary>
@@ -61,7 +78,7 @@ public sealed class LadderCoilDto
 {
     /// <summary>coil / set / rst / add / sub / mul / div / mod / mov</summary>
     public string Type { get; set; } = "";
-    /// <summary>目标地址面板记法（coil/set/rst 为 X/Y，寄存器操作线圈为 IR/HR）。</summary>
+    /// <summary>目标地址面板记法（coil/set/rst 只允许 Y，寄存器操作线圈只允许 HR）。</summary>
     public string Target { get; set; } = "";
 
     /// <summary>寄存器操作线圈：操作数常量（未给 Operand 时生效，0~65535）。</summary>
@@ -82,6 +99,7 @@ public static class LadderXml
     private const string RungElementName = "Rung";
     private const string ContactElementName = "Contact";
     private const string OutputElementName = "Output";
+    private const string WireElementName = "Wire";
 
     /// <summary>寄存器操作线圈类型（保存时写 Value/Operand 属性）。</summary>
     private static readonly HashSet<string> s_wordOpCoilTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -161,6 +179,69 @@ public static class LadderXml
             }
             dto.Enabled = enabled;
         }
+        foreach (var wireEl in el.Elements(WireElementName))
+        {
+            // 新格式：<Wire Col="n" Kind="branch|sink|sinkthru"/>，每列一个子元素
+            var colAttr = wireEl.Attribute("Col");
+            var kindAttr = wireEl.Attribute("Kind");
+            if (kindAttr is null || !LadderKinds.TryParseWire(kindAttr.Value, out WireKind wireKind))
+            {
+                errors.Add($"梯级[{rungIndex}] <Wire> 元素无效，该连线已忽略");
+                continue;
+            }
+            if (wireKind == WireKind.None)
+            {
+                // "none" 是 TryParseWire 的合法输入，语义即无连线：等同未声明，静默跳过不报错
+                continue;
+            }
+            if (colAttr is null
+                || !int.TryParse(colAttr.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int col)
+                || col is < 0 or >= LadderRung.ContactSlots)
+            {
+                errors.Add($"梯级[{rungIndex}] <Wire> 元素无效，该连线已忽略");
+                continue;
+            }
+            if (dto.Wires.Any(w => w.Col == col))
+            {
+                errors.Add($"梯级[{rungIndex}] 第 {col + 1} 列重复定义连线，后者已忽略");
+                continue;
+            }
+            dto.Wires.Add(new LadderWireDto { Col = col, Kind = LadderKinds.WireText(wireKind) });
+        }
+        if (dto.Wires.Count == 0)
+        {
+            var wireAttr = el.Attribute("Wire");
+            if (wireAttr is not null)
+            {
+                if (int.TryParse(wireAttr.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int wireSlot)
+                    && wireSlot is >= 0 and < LadderRung.ContactSlots)
+                {
+                    var kindAttr = el.Attribute("WireKind");
+                    string kindAttrText = (string?)kindAttr ?? "";
+                    string? kindText = kindAttr switch
+                    {
+                        // 兼容早期格式：WireSource="true"=branch，成员统一按 sinkthru（链尾无副作用，行为一致）
+                        null => (string?)el.Attribute("WireSource") == "true" ? LadderKinds.WireBranch : LadderKinds.WireSinkThru,
+                        _ when LadderKinds.TryParseWire(kindAttrText, out WireKind wireKind) && wireKind != WireKind.None
+                            => LadderKinds.WireText(wireKind),
+                        _ => null,
+                    };
+                    if (kindText is null)
+                    {
+                        errors.Add($"梯级[{rungIndex}] WireKind 属性无效：\"{kindAttrText}\"，连线已忽略");
+                    }
+                    else
+                    {
+                        dto.Wires.Add(new LadderWireDto { Col = wireSlot, Kind = kindText });
+                        dto.WiresFromLegacyAttribute = true;
+                    }
+                }
+                else
+                {
+                    errors.Add($"梯级[{rungIndex}] Wire 属性无效：\"{wireAttr.Value}\"，连线已忽略");
+                }
+            }
+        }
         int slot = 0;
         foreach (var contactEl in el.Elements(ContactElementName))
         {
@@ -238,6 +319,12 @@ public static class LadderXml
             if (!string.IsNullOrEmpty(rung.Comment))
             {
                 rungEl.Add(new XAttribute("Comment", rung.Comment));
+            }
+            foreach (var wire in rung.Wires)
+            {
+                rungEl.Add(new XElement(WireElementName,
+                    new XAttribute("Col", wire.Col.ToString(CultureInfo.InvariantCulture)),
+                    new XAttribute("Kind", wire.Kind)));
             }
             foreach (var c in rung.Contacts)
             {
@@ -322,14 +409,76 @@ public static class LadderXml
         LadderRungDto dto, IReadOnlyDictionary<string, LadderVariable>? variables = null)
     {
         var errors = new List<string>();
-        if (dto.Contacts.Count > LadderRung.ContactSlots)
-        {
-            errors.Add($"触点数量 {dto.Contacts.Count} 超过上限 {LadderRung.ContactSlots}");
-        }
         var rung = new LadderRung { Enabled = dto.Enabled, Comment = dto.Comment ?? "" };
-        for (int s = 0; s < Math.Min(dto.Contacts.Count, LadderRung.ContactSlots); s++)
+        foreach (var wire in dto.Wires)
         {
-            LadderContactDto c = dto.Contacts[s];
+            if (wire.Col is >= 0 and < LadderRung.ContactSlots
+                && LadderKinds.TryParseWire(wire.Kind, out WireKind wireKind) && wireKind != WireKind.None)
+            {
+                rung.Wires[wire.Col] = wireKind; // 同列重复时后者覆盖（解析端已报错去重，此处仅防御性兜底）
+            }
+            else
+            {
+                errors.Add($"并联连线无效（列 {wire.Col}，类型 \"{wire.Kind}\"），已忽略");
+            }
+        }
+        var contacts = dto.Contacts;
+        bool legacyAttr = dto.WiresFromLegacyAttribute;
+        // 旧紧凑布局（无空槽占位）带连线：触点按列位重排——从最右切断列（直通/接入）与最左接入列的右侧起排，
+        // 顺序排列并跳过全部连线列；否则紧凑排列会撞上连线列或落入新语义下的断开区。
+        // <Wire> 子元素（新格式）按列位直读（占位即空槽，全部非空才重排）；旧 Wire 属性格式从不写占位，
+        // 混合出现的占位视为手写残留：剥离占位后仍按紧凑重排，避免残留占位使触点撞上连线列而被整梯级丢弃
+        var effective = rung.HasWire && legacyAttr
+            ? [.. contacts.Where(c => !string.IsNullOrWhiteSpace(c.Type))]
+            : contacts;
+        if (rung.HasWire && contacts.Count > 0
+            && (legacyAttr ? effective.Count > 0 : effective.All(c => !string.IsNullOrWhiteSpace(c.Type))))
+        {
+            var positioned = new LadderContactDto[LadderRung.ContactSlots];
+            for (int i = 0; i < positioned.Length; i++)
+            {
+                positioned[i] = new LadderContactDto();
+            }
+            int firstSink = rung.FirstSinkColumn();
+            // 直通/接入列切断或覆盖左右能流：触点须排在最右切断列之后才可能到达线圈（接入列从上方注能）；
+            // 最右切断列是直通时其右侧无从取电，重排无法保证合法，给出迁移提示后按原起点排列由校验兜底
+            int rightmostCut = Array.FindLastIndex(rung.Wires,
+                static k => k is WireKind.Thru or WireKind.Sink or WireKind.SinkThru);
+            int slot = firstSink >= 0 ? firstSink + 1 : 0;
+            if (rightmostCut >= 0)
+            {
+                if (rung.Wires[rightmostCut] == WireKind.Thru)
+                {
+                    errors.Add("旧格式梯级最右连线为直通连线：触点无法自动重排到可到达线圈的列位，请手动调整触点位置");
+                }
+                else
+                {
+                    slot = Math.Max(slot, rightmostCut + 1);
+                }
+            }
+            foreach (var c in effective)
+            {
+                while (slot < LadderRung.ContactSlots && rung.Wires[slot] != WireKind.None)
+                {
+                    slot++; // 跳过连线列
+                }
+                if (slot >= LadderRung.ContactSlots)
+                {
+                    errors.Add($"触点数量 {effective.Count} 超过连线后可用槽位");
+                    break;
+                }
+                positioned[slot] = c;
+                slot++;
+            }
+            contacts = [.. positioned];
+        }
+        else if (contacts.Count > LadderRung.ContactSlots)
+        {
+            errors.Add($"触点数量 {contacts.Count} 超过上限 {LadderRung.ContactSlots}");
+        }
+        for (int s = 0; s < Math.Min(contacts.Count, LadderRung.ContactSlots); s++)
+        {
+            LadderContactDto c = contacts[s];
             bool isCmp = c.Type.Trim().Equals("cmp", StringComparison.OrdinalIgnoreCase);
             if (!LadderKinds.TryParseContact(c.Type, out ContactKind kind))
             {
@@ -382,6 +531,13 @@ public static class LadderXml
                 ? new LadderContact(kind, null, Variable: variable)
                 : new LadderContact(kind, target);
         }
+        for (int c = 0; c < rung.Wires.Length; c++)
+        {
+            if (rung.Wires[c] != WireKind.None && rung.Contacts[c] is not null)
+            {
+                errors.Add($"第 {c + 1} 列连线与触点互斥（该列连线上放了元件）");
+            }
+        }
         if (dto.Output is { } output && !string.IsNullOrWhiteSpace(output.Type))
         {
             if (!LadderKinds.TryParseCoil(output.Type, out CoilKind kind) || kind == CoilKind.None)
@@ -390,7 +546,7 @@ public static class LadderXml
             }
             else if (kind.IsWordOp())
             {
-                if (!TryValidateRef(output.Target, needWord: true, variables, out string? destVariable, out TargetRef wordTarget, out string wordError))
+                if (!TryValidateRef(output.Target, needWord: true, variables, out string? destVariable, out TargetRef wordTarget, out string wordError, wordMustBeHr: true))
                 {
                     errors.Add($"线圈 {wordError}");
                 }
@@ -416,7 +572,7 @@ public static class LadderXml
                     rung.Output = new LadderCoil(kind, wordTarget, output.Value, null, destVariable);
                 }
             }
-            else if (!TryValidateRef(output.Target, needWord: false, variables, out string? bitVariable, out TargetRef target, out string targetError))
+            else if (!TryValidateRef(output.Target, needWord: false, variables, out string? bitVariable, out TargetRef target, out string targetError, bitMustBeCoil: true))
             {
                 errors.Add($"线圈 {targetError}");
             }
@@ -494,11 +650,14 @@ public static class LadderXml
         _ => "le",
     };
 
-    /// <summary>校验触点/线圈目标引用：$开头按变量名查声明表（类型区须匹配 needWord）；否则按面板记法地址解析。
-    /// 命中变量时 variableName 返回 $名、target 为 default（引擎启动时分配并回写真实地址）。</summary>
+    /// <summary>校验触点/线圈目标引用：$开头按变量名查声明表（类型区须匹配 needWord/bitMustBeCoil/wordMustBeHr）；
+    /// 否则按面板记法地址解析。bitMustBeCoil=true 时位目标只接受线圈区 Y（线圈/置位/复位输出）；
+    /// wordMustBeHr=true 时寄存器目标只接受保持寄存器区 HR（赋值/运算线圈输出），
+    /// 两者对应的变量引用也须为 Y/HR 类型。命中变量时 variableName 返回 $名、target 为 default（引擎启动时分配并回写真实地址）。</summary>
     public static bool TryValidateRef(
         string? text, bool needWord, IReadOnlyDictionary<string, LadderVariable>? variables,
-        out string? variableName, out TargetRef target, out string error)
+        out string? variableName, out TargetRef target, out string error,
+        bool bitMustBeCoil = false, bool wordMustBeHr = false)
     {
         variableName = null;
         target = default;
@@ -521,27 +680,59 @@ public static class LadderXml
                 error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
                 return false;
             }
+            if (!needWord && bitMustBeCoil && variable.Area != LadderVarArea.Y)
+            {
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（Y）";
+                return false;
+            }
+            if (needWord && wordMustBeHr && variable.Area != LadderVarArea.HR)
+            {
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（HR）";
+                return false;
+            }
             variableName = name[1..];
             error = "";
             return true;
         }
-        bool ok = needWord
-            ? TryValidateWordTarget(text, out target, out error)
-            : TryValidateBitTarget(text, out target, out error);
-        return ok;
+        if (needWord)
+        {
+            if (!TryValidateWordTarget(text, out target, out error))
+            {
+                return false;
+            }
+            if (wordMustBeHr && target.Area != DataArea.HoldingRegister)
+            {
+                error = $"赋值/运算线圈目标只能写入保持寄存器区（HR00 格式），当前 {text}";
+                return false;
+            }
+            error = "";
+            return true;
+        }
+        if (!TryValidateBitTarget(text, out target, out error))
+        {
+            return false;
+        }
+        if (bitMustBeCoil && target.Area != DataArea.Coil)
+        {
+            error = $"线圈/置位/复位输出只能写入线圈区（Y00 格式），当前 {text}";
+            return false;
+        }
+        error = "";
+        return true;
     }
 
-    /// <summary>校验寄存器区地址引用（IR00 / HR00，且不超过 Modbus 地址空间）。</summary>
+    /// <summary>校验寄存器区地址引用（IR00 / HR00，且不超过 Modbus 地址空间）；文案保持元件中性，
+    /// 调用方（比较触点/线圈目标/线圈操作数）负责拼接上下文前缀。</summary>
     public static bool TryValidateWordTarget(string? text, out TargetRef target, out string error)
     {
         if (!TargetRef.TryParse(text, out target))
         {
-            error = $"操作数地址无效：\"{text}\"（应为 IR00 / HR00 格式）";
+            error = $"寄存器地址无效：\"{text}\"（应为 IR00 / HR00 格式）";
             return false;
         }
         if (target.IsBitArea)
         {
-            error = $"比较元件操作数必须是寄存器区（IR/HR），当前 {text}";
+            error = $"目标/操作数必须是寄存器区（IR/HR），当前 {text}";
             return false;
         }
         if (target.Address > 65535)
@@ -595,11 +786,24 @@ public static class LadderXml
                 Enabled = rung.Enabled,
                 Comment = string.IsNullOrEmpty(rung.Comment) ? null : rung.Comment,
             };
-            // 空槽不输出 <Contact> 元素；解析端仍兼容旧文件中的 <Contact Type="" /> 空占位
+            for (int c = 0; c < rung.Wires.Length; c++)
+            {
+                if (rung.Wires[c] != WireKind.None)
+                {
+                    rungDto.Wires.Add(new LadderWireDto { Col = c, Kind = LadderKinds.WireText(rung.Wires[c]) });
+                }
+            }
+            // 空槽不输出 <Contact> 元素；解析端仍兼容旧文件中的 <Contact Type="" /> 空占位。
+            // 带连线的梯级例外：全部槽位按列写出（空槽写占位），紧凑排列会撞连线列或使触点落入断开区
+            bool hasWire = rung.HasWire;
             for (int s = 0; s < rung.Contacts.Length; s++)
             {
                 if (rung.Contacts[s] is not { } c || c.Kind == ContactKind.None)
                 {
+                    if (hasWire)
+                    {
+                        rungDto.Contacts.Add(new LadderContactDto());
+                    }
                     continue;
                 }
                 rungDto.Contacts.Add(c.Kind switch
