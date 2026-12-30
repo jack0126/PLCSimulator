@@ -56,10 +56,7 @@ public sealed class MqttChannel : ICommChannel
     /// <inheritdoc/>
     public async Task StartAsync(CancellationToken ct = default)
     {
-        if (IsRunning)
-        {
-            throw new InvalidOperationException("MqttChannel 已在运行");
-        }
+        ChannelLifecycle.ThrowIfRunning(IsRunning, "MqttChannel");
         if (!MqttTopics.IsValidPrefix(_options.TopicPrefix))
         {
             throw new InvalidOperationException($"topic 前缀非法：\"{_options.TopicPrefix}\"（不能为空、含空白或通配符 +/#）");
@@ -114,17 +111,7 @@ public sealed class MqttChannel : ICommChannel
         }
         IsRunning = false;
         _cts!.Cancel();
-        try
-        {
-            if (_loop is not null)
-            {
-                await _loop;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // 正常停止
-        }
+        await ChannelLifecycle.AwaitLoopAsync(_loop);
         _cts.Dispose();
         _cts = null;
         _loop = null;

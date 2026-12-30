@@ -11,30 +11,25 @@ namespace PLCSimulator.App.ViewModels;
 /// 固定约定：周期发布面板点位遥测，订阅 Y/HR 写入指令（topic 与载荷格式见 Core 的 MqttPayload）。
 /// 连接参数仅在启动时一次性读取，运行中改值不生效（由主 VM 的 CanEditConnectionSettings 置灰）。
 /// </summary>
-public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
+public partial class MqttViewModel : CommChannelViewModelBase
 {
     private readonly PlcDataStore _store;
     private readonly TrafficLog _trafficLog;
-    private readonly IStatusReporter _reporter;
     private readonly IPanelSnapshotProvider _panel;
     private MqttChannel? _channel;
     private EmbeddedMqttBroker? _broker;
 
     /// <summary>注入数据区、通讯日志、状态上报与面板点位快照来源（遥测数量随启动时的面板配置）。</summary>
     public MqttViewModel(PlcDataStore store, TrafficLog trafficLog, IStatusReporter reporter, IPanelSnapshotProvider panel)
+        : base(reporter)
     {
         _store = store;
         _trafficLog = trafficLog;
-        _reporter = reporter;
         _panel = panel;
     }
 
     /// <inheritdoc/>
-    public string DisplayName => "MQTT";
-
-    /// <summary>是否启用 MQTT 通道（配置页勾选；启用后随"启动/停止"同步开关）。</summary>
-    [ObservableProperty]
-    private bool _enabled;
+    public override string DisplayName => "MQTT";
 
     /// <summary>broker 地址（IP 或主机名）。</summary>
     [ObservableProperty]
@@ -82,23 +77,19 @@ public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
     public bool CanEditExternalBroker => !BuiltInBrokerEnabled;
 
     /// <inheritdoc/>
-    [ObservableProperty]
-    private bool _isRunning;
-
-    /// <inheritdoc/>
-    public string StatusLabel => _channel is null
+    public override string StatusLabel => _channel is null
         ? ""
         : $"{(_broker is null ? $"{BrokerHost}:{BrokerPortText}" : $"内置broker:{_broker.Port}")} · {(_channel.IsConnected ? "已连接" : "重连中")} · 已发 {_channel.PublishedCount}"
           + (_channel.WriteErrorCount > 0 ? $" · 写入错误 {_channel.WriteErrorCount}" : "");
 
     /// <inheritdoc/>
-    public async Task<string?> TryStartAsync()
+    public override async Task<string?> TryStartAsync()
     {
         string connectHost;
         int connectPort;
         if (BuiltInBrokerEnabled)
         {
-            if (!int.TryParse(BuiltInBrokerPortText.Trim(), out int bp) || bp is < 1 or > 65535)
+            if (!TryParsePort(BuiltInBrokerPortText, out int bp))
             {
                 return "MQTT 启动失败：内置 broker 监听端口无效（1~65535）";
             }
@@ -126,7 +117,7 @@ public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
             {
                 return "MQTT 启动失败：broker 地址不能为空";
             }
-            if (!int.TryParse(BrokerPortText.Trim(), out int port) || port is < 1 or > 65535)
+            if (!TryParsePort(BrokerPortText, out int port))
             {
                 return "MQTT 启动失败：broker 端口无效（1~65535）";
             }
@@ -153,7 +144,6 @@ public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
         PublishIntervalText = intervalMs.ToString();
         TopicPrefix = prefix;
 
-        SettingsStore.PanelConfig panel = _panel.CaptureConfig();
         var channel = new MqttChannel(_store, new MqttChannelOptions
         {
             BrokerHost = connectHost,
@@ -163,13 +153,7 @@ public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
             PublishIntervalMs = intervalMs,
             Username = string.IsNullOrWhiteSpace(Username) ? null : Username.Trim(),
             Password = Password,
-            Areas = new Core.Communication.CommPointAreas(panel.InputCount, panel.OutputCount, panel.IrCount, panel.HrCount)
-            {
-                InputName = Notation.Input,
-                OutputName = Notation.Output,
-                IrName = Notation.InputRegister,
-                HrName = Notation.HoldingRegister,
-            },
+            Areas = CapturePanelAreas(_panel),
         }, _trafficLog);
         try
         {
@@ -186,40 +170,11 @@ public partial class MqttViewModel : ObservableObject, ICommChannelViewModel
     }
 
     /// <inheritdoc/>
-    public async Task StopAsync()
+    public override async Task StopAsync()
     {
-        MqttChannel? channel = _channel;
-        if (channel is not null)
-        {
-            _channel = null;
-            IsRunning = false;
-            try
-            {
-                await channel.StopAsync();
-            }
-            catch (Exception ex)
-            {
-                _reporter.Report($"MQTT 停止异常：{ex.Message}");
-            }
-        }
+        await StopServiceAsync(ref _channel, "MQTT", static c => c.StopAsync());
         await StopBrokerAsync();
     }
 
-    private async Task StopBrokerAsync()
-    {
-        EmbeddedMqttBroker? broker = _broker;
-        if (broker is null)
-        {
-            return;
-        }
-        _broker = null;
-        try
-        {
-            await broker.StopAsync();
-        }
-        catch (Exception ex)
-        {
-            _reporter.Report($"内置 broker 停止异常：{ex.Message}");
-        }
-    }
+    private Task StopBrokerAsync() => StopServiceAsync(ref _broker, "内置 broker", static b => b.StopAsync());
 }

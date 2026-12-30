@@ -12,27 +12,25 @@ namespace PLCSimulator.App.ViewModels;
 /// Modbus TCP 服务视图模型：监听参数配置（配置页卡片数据源）与随主"启动/停止"联动的服务生命周期。
 /// 连接参数仅在启动时一次性读取，运行中改值不生效（由主 VM 的 CanEditConnectionSettings 置灰）。
 /// </summary>
-public partial class ModbusTcpViewModel : ObservableObject, ICommChannelViewModel
+public partial class ModbusTcpViewModel : CommChannelViewModelBase
 {
     private readonly PlcDataStore _store;
     private readonly TrafficLog _trafficLog;
-    private readonly IStatusReporter _reporter;
     private TcpServer? _server;
 
     /// <summary>注入数据区、通讯日志与状态上报（服务启停编排由主 VM 负责）。</summary>
     public ModbusTcpViewModel(PlcDataStore store, TrafficLog trafficLog, IStatusReporter reporter)
+        : base(reporter)
     {
         _store = store;
         _trafficLog = trafficLog;
-        _reporter = reporter;
+        // 首启默认启用 Modbus-TCP（原字段初值语义）：无 settings.json 时 LoadSettings 提前返回、
+        // ApplyCommMode 不触发，若不在此置 true 则五通道全停用、无法启动
+        Enabled = true;
     }
 
     /// <inheritdoc/>
-    public string DisplayName => "Modbus-TCP";
-
-    /// <summary>是否启用 Modbus TCP 服务（配置页勾选；启用后随"启动/停止"同步开关）。</summary>
-    [ObservableProperty]
-    private bool _enabled = true;
+    public override string DisplayName => "Modbus-TCP";
 
     /// <summary>TCP 监听端口文本（配置页输入，启动前经规范化校验）。</summary>
     [ObservableProperty]
@@ -42,17 +40,13 @@ public partial class ModbusTcpViewModel : ObservableObject, ICommChannelViewMode
     [ObservableProperty]
     private bool _listenLocalOnly = true;
 
-    /// <summary>TCP 服务是否运行中。</summary>
-    [ObservableProperty]
-    private bool _isRunning;
-
-    /// <summary>运行中服务的参数摘要（如 ":502 · 客户端 2"），主状态栏轮询读取。</summary>
-    public string StatusLabel => _server is null ? "" : $":{_server.Port} · 客户端 {_server.ClientCount}";
+    /// <inheritdoc/>
+    public override string StatusLabel => _server is null ? "" : $":{_server.Port} · 客户端 {_server.ClientCount}";
 
     /// <inheritdoc/>
-    public async Task<string?> TryStartAsync()
+    public override async Task<string?> TryStartAsync()
     {
-        if (!int.TryParse(PortText.Trim(), out int port) || port is < 1 or > 65535)
+        if (!TryParsePort(PortText, out int port))
         {
             return "TCP 端口无效（1~65535）";
         }
@@ -78,29 +72,5 @@ public partial class ModbusTcpViewModel : ObservableObject, ICommChannelViewMode
     }
 
     /// <inheritdoc/>
-    public async Task StopAsync()
-    {
-        TcpServer? server = _server;
-        if (server is null)
-        {
-            return;
-        }
-        _server = null;
-        IsRunning = false;
-        try
-        {
-            await server.StopAsync();
-        }
-        catch (Exception ex)
-        {
-            _reporter.Report($"TCP 停止异常：{ex.Message}");
-        }
-    }
-
-    /// <summary>端口文本规范化：Trim 并剥前导 + 号后为有效端口则采用，否则回退默认 502。</summary>
-    public static string NormalizePortText(string? raw)
-    {
-        string trimmed = (raw ?? "").Trim().TrimStart('+');
-        return int.TryParse(trimmed, out int port) && port is >= 1 and <= 65535 ? trimmed : "502";
-    }
+    public override Task StopAsync() => StopServiceAsync(ref _server, "TCP", static s => s.StopAsync());
 }

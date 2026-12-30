@@ -400,7 +400,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         }
         SettingsStore.ModbusTcpConfig tcp = s.ModbusTcp ?? new();
         // 旧版可保存 " 502"/"+502" 一类脏串，而输入框过滤会在打开设置时把非法初值静默回退清空——载入时先规范化，重置发生时给出提示
-        string normalizedPort = ModbusTcpViewModel.NormalizePortText(tcp.PortText);
+        string normalizedPort = CommChannelViewModelBase.NormalizePortText(tcp.PortText, "502");
         if (normalizedPort != tcp.PortText)
         {
             HintText = $"端口配置无效（\"{tcp.PortText}\"），已重置为 {normalizedPort}";
@@ -445,15 +445,13 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         Mqtt.BuiltInBrokerListenLocalOnly = mqtt.BuiltInBrokerListenLocalOnly;
         SettingsStore.OpcUaConfig opcua = s.OpcUa ?? new();
         OpcUa.Enabled = opcua.Enabled;
-        // 脏端口串规范化回退 4840（NormalizePortText 的回退值是 Modbus 的 502，不适用本通道）
-        string opcuaPort = (opcua.PortText ?? "").Trim().TrimStart('+');
-        OpcUa.PortText = int.TryParse(opcuaPort, out int op) && op is >= 1 and <= 65535 ? op.ToString() : "4840";
+        // 脏端口串规范化回退 4840
+        OpcUa.PortText = CommChannelViewModelBase.NormalizePortText(opcua.PortText, "4840");
         OpcUa.ListenLocalOnly = opcua.ListenLocalOnly;
         SettingsStore.EnipConfig enip = s.Enip ?? new();
         Enip.Enabled = enip.Enabled;
-        // 脏端口串规范化回退 44818（NormalizePortText 的回退值是 Modbus 的 502，不适用本通道）
-        string enipPort = (enip.PortText ?? "").Trim().TrimStart('+');
-        Enip.PortText = int.TryParse(enipPort, out int ep) && ep is >= 1 and <= 65535 ? ep.ToString() : "44818";
+        // 脏端口串规范化回退 44818
+        Enip.PortText = CommChannelViewModelBase.NormalizePortText(enip.PortText, "44818");
         Enip.ListenLocalOnly = enip.ListenLocalOnly;
         // 通讯方式五选一：按持久化的各通道启用标记回推下拉选项（旧配置多个启用时按 TCP>RTU>MQTT>OPC-UA>ENIP 取先，全未启用回退 Modbus-TCP）
         bool anyCommEnabled = Tcp.Enabled || Rtu.Enabled || Mqtt.Enabled || OpcUa.Enabled || Enip.Enabled;

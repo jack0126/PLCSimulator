@@ -2,6 +2,7 @@ using System.Net;
 using MQTTnet;
 using MQTTnet.Protocol;
 using MQTTnet.Server;
+using PLCSimulator.Core.Communication;
 
 namespace PLCSimulator.Core.Mqtt;
 
@@ -35,10 +36,7 @@ public sealed class EmbeddedMqttBroker : IDisposable
     /// <summary>启动 broker 监听指定端口；listenLocalOnly 时仅绑定 127.0.0.1；username 非空时校验接入凭据。</summary>
     public async Task StartAsync(int port, bool listenLocalOnly, string? username = null, string? password = null, CancellationToken ct = default)
     {
-        if (_server is not null)
-        {
-            throw new InvalidOperationException("内置 broker 已在运行");
-        }
+        ChannelLifecycle.ThrowIfRunning(_server is not null, "内置 broker");
         MqttServerOptionsBuilder builder = new MqttServerOptionsBuilder()
             .WithDefaultEndpoint()
             .WithDefaultEndpointPort(port);

@@ -13,19 +13,18 @@ namespace PLCSimulator.App.ViewModels;
 /// 串口列表与参数配置（配置页数据源）、随主"启动/停止"联动的串口服务生命周期。
 /// 连接参数仅在启动时一次性读取，运行中改值不生效（由主 VM 的 CanEditConnectionSettings 置灰）。
 /// </summary>
-public partial class RtuViewModel : ObservableObject, ICommChannelViewModel
+public partial class RtuViewModel : CommChannelViewModelBase
 {
     private readonly PlcDataStore _store;
     private readonly TrafficLog _trafficLog;
-    private readonly IStatusReporter _reporter;
     private RtuServer? _server;
 
     /// <summary>注入数据区、通讯日志与状态上报（服务启停编排由主 VM 负责）。</summary>
     public RtuViewModel(PlcDataStore store, TrafficLog trafficLog, IStatusReporter reporter)
+        : base(reporter)
     {
         _store = store;
         _trafficLog = trafficLog;
-        _reporter = reporter;
     }
 
     /// <summary>系统串口候选列表（<see cref="RefreshPorts"/> 重新枚举）。</summary>
@@ -64,18 +63,12 @@ public partial class RtuViewModel : ObservableObject, ICommChannelViewModel
     private string _selectedStopBits = "1";
 
     /// <inheritdoc/>
-    public string DisplayName => "Modbus-RTU";
-
-    /// <summary>是否启用 RTU 串口服务（由主 VM 通讯方式五选一下拉同步；启用后随“启动/停止”同步开关）。</summary>
-    [ObservableProperty]
-    private bool _enabled;
-
-    /// <summary>RTU 串口服务是否运行中。</summary>
-    [ObservableProperty]
-    private bool _isRunning;
+    public override string DisplayName => "Modbus-RTU";
 
     /// <summary>运行中 RTU 的串口参数摘要（如 COM3@9600-8-N-1），启动时快照，供主状态栏展示。</summary>
-    public string StatusLabel { get; private set; } = "";
+    public override string StatusLabel => _statusLabelSnapshot;
+
+    private string _statusLabelSnapshot = "";
 
     /// <summary>CRC 错误计数（主状态栏报文统计展示）。</summary>
     public int CrcErrorCount => _server?.CrcErrorCount ?? 0;
@@ -94,7 +87,7 @@ public partial class RtuViewModel : ObservableObject, ICommChannelViewModel
     }
 
     /// <inheritdoc/>
-    public async Task<string?> TryStartAsync()
+    public override async Task<string?> TryStartAsync()
     {
         if (string.IsNullOrEmpty(SelectedComPort))
         {
@@ -122,30 +115,13 @@ public partial class RtuViewModel : ObservableObject, ICommChannelViewModel
             return $"RTU 启动失败：{ex.Message}";
         }
         _server = server;
-        StatusLabel = $"{server.PortName}@{server.BaudRate}-{SelectedDataBits}-{ParityAbbr(SelectedParity)}-{SelectedStopBits}";
+        _statusLabelSnapshot = $"{server.PortName}@{server.BaudRate}-{SelectedDataBits}-{ParityAbbr(SelectedParity)}-{SelectedStopBits}";
         IsRunning = true;
         return null;
     }
 
     /// <inheritdoc/>
-    public async Task StopAsync()
-    {
-        if (_server is null)
-        {
-            return;
-        }
-        RtuServer server = _server;
-        _server = null;
-        IsRunning = false;
-        try
-        {
-            await server.StopAsync();
-        }
-        catch (Exception ex)
-        {
-            _reporter.Report($"RTU 停止异常：{ex.Message}");
-        }
-    }
+    public override Task StopAsync() => StopServiceAsync(ref _server, "RTU", static s => s.StopAsync());
 
     /// <summary>校验位缩写（8-N-1 记法）。</summary>
     private static string ParityAbbr(string parity) => parity switch

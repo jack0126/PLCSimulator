@@ -63,10 +63,7 @@ public sealed class TcpServer : ICommChannel, IAsyncDisposable
     /// <summary>开始监听并启动接受循环；已在运行时抛 <see cref="InvalidOperationException"/>。ct 供外部联动停止。</summary>
     public Task StartAsync(CancellationToken ct = default)
     {
-        if (IsRunning)
-        {
-            throw new InvalidOperationException("TcpServer 已在运行");
-        }
+        ChannelLifecycle.ThrowIfRunning(IsRunning, "TcpServer");
 
         _listener = new TcpListener(_options.Address, _options.Port);
         _listener.Start(_options.MaxClients);
@@ -92,17 +89,7 @@ public sealed class TcpServer : ICommChannel, IAsyncDisposable
         {
             client.Close();
         }
-        if (_acceptLoop is not null)
-        {
-            try
-            {
-                await _acceptLoop;
-            }
-            catch (OperationCanceledException)
-            {
-                // 正常停止
-            }
-        }
+        await ChannelLifecycle.AwaitLoopAsync(_acceptLoop);
         _cts.Dispose();
         _cts = null;
     }
@@ -164,7 +151,7 @@ public sealed class TcpServer : ICommChannel, IAsyncDisposable
             {
                 // 读 MBAP 头
                 idleCts.CancelAfter(idleTimeout);
-                byte[] header = await ReadExactAsync(stream, Frames.MbapLength, idleCts.Token);
+                byte[] header = await StreamReads.ReadExactAsync(stream, Frames.MbapLength, idleCts.Token);
                 if (!Frames.TryParseMbap(header, out MbapHeader mbap) || mbap.ProtocolId != 0)
                 {
                     break; // 非法 MBAP 头（协议标识必须为 0），断开
@@ -176,7 +163,7 @@ public sealed class TcpServer : ICommChannel, IAsyncDisposable
                     break; // 长度字段非法，断开
                 }
 
-                byte[] pdu = await ReadExactAsync(stream, pduLength, idleCts.Token);
+                byte[] pdu = await StreamReads.ReadExactAsync(stream, pduLength, idleCts.Token);
                 byte[] request = new byte[header.Length + pdu.Length];
                 header.CopyTo(request, 0);
                 pdu.CopyTo(request, header.Length);
@@ -203,21 +190,5 @@ public sealed class TcpServer : ICommChannel, IAsyncDisposable
             _clients.TryRemove(client, out _);
             client.Close();
         }
-    }
-
-    private static async Task<byte[]> ReadExactAsync(NetworkStream stream, int count, CancellationToken ct)
-    {
-        var buffer = new byte[count];
-        int read = 0;
-        while (read < count)
-        {
-            int n = await stream.ReadAsync(buffer.AsMemory(read, count - read), ct);
-            if (n == 0)
-            {
-                throw new EndOfStreamException();
-            }
-            read += n;
-        }
-        return buffer;
     }
 }

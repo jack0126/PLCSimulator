@@ -51,6 +51,7 @@
 - `FieldBox` 下划线输入框样式从面板局部资源上移至全局主题（Controls.xaml）
 - 面板 X/Y 地址列改 SharedSizeGroup 自适应取齐，区前缀改名后不留死宽也不裁字
 - 编辑弹窗类名按双模式语义重命名：`RegisterEditWindow`/`RegisterEditViewModel` → `PointEditWindow`/`PointEditViewModel`；`IDialogService.ShowRegisterEdit` 并入 `ShowPointEdit`，与既有 X/Y 方法构成 ushort/bool 参数重载（纯重命名，无行为变化）
+- 代码结构重构（行为不变）：Core 六通道重复的启动守卫与停止收尾样板收敛到 `Communication/ChannelLifecycle`，两处相同的定长流读取收敛到 `Communication/StreamReads`；`ModbusException` 增异常码常量与语义化工厂替换 19 处魔法数字；App 五通道 VM 提取 `CommChannelViewModelBase` 基类（Enabled/IsRunning、停止模板、端口校验、面板区快照去重）；`LadderViewModel`（1074 行）与 `LadderXml`（863 行）按职责拆分为多个 partial 文件并抽出 DTO/命令记录，类型名与公开成员签名不变
 
 ### 🐛 修复
 
@@ -66,6 +67,7 @@
 - OPC UA 点位 NodeId 改为两位补零格式（如 `X00`），旧不补零 NodeId（如 `X0`）寻址返回 BadNodeIdUnknown，按旧约定接入的客户端需迁移
 - 区前缀自定义后，MQTT / OPC UA / EtherNet-IP 三通道对外命名（topic 区键名、NodeId 前缀、符号名）切换为新端口名且不支持规范名兜底，需重启通道生效
 - 通讯方式改为五选一互斥：同一时刻仅运行一种对外协议；升级前启用了多协议的历史配置按优先序回推为单一通讯方式
+- 设置载入端口规范化统一为规范值：含前导零的脏端口串（如手工编辑的 `0502`）此前 Modbus-TCP 静默保留原样，现与 OPC UA / EtherNet-IP 一致规范化为 `502` 并给出「端口配置无效已重置」提示（解析与启动行为不受影响）
 
 ## v1.0.3（2026-12-23）
 

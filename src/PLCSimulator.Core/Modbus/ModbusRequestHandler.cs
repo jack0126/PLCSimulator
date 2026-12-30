@@ -26,7 +26,7 @@ public static class ModbusRequestHandler
                 0x06 => WriteSingleRegister(store, pdu),
                 0x0F => WriteMultipleCoils(store, pdu),
                 0x10 => WriteMultipleRegisters(store, pdu),
-                _ => throw new ModbusException(1),
+                _ => throw ModbusException.IllegalFunction(),
             };
         }
         catch (ModbusException ex)
@@ -36,7 +36,7 @@ public static class ModbusRequestHandler
         catch (Exception)
         {
             // 防御：任何未预期故障回"从站故障"，不让单个请求拖垮服务循环
-            return [(byte)(fc | 0x80), 4];
+            return [(byte)(fc | 0x80), ModbusException.SlaveFailureCode];
         }
     }
 
@@ -45,18 +45,18 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 5)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
         int qty = Frames.GetU16(pdu, 3);
         if (qty < 1 || qty > Frames.MaxBits)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
         if (addr + qty > areaSize)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         bool[] bits = area == DataArea.Coil
@@ -82,18 +82,18 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 5)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
         int qty = Frames.GetU16(pdu, 3);
         if (qty < 1 || qty > Frames.MaxReadRegisters)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
         if (addr + qty > areaSize)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         ushort[] values = reader(addr, qty);
@@ -113,18 +113,18 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 5)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
         ushort value = Frames.GetU16(pdu, 3);
         if (value != 0x0000 && value != 0xFF00)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
         if (addr >= store.CoilCount)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         store.WriteCoil(addr, value == 0xFF00);
@@ -136,13 +136,13 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 5)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
         if (addr >= store.HoldingRegisterCount)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         store.WriteRegister(addr, Frames.GetU16(pdu, 3));
@@ -154,7 +154,7 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 6)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
@@ -162,11 +162,11 @@ public static class ModbusRequestHandler
         int byteCount = pdu[5];
         if (qty < 1 || qty > Frames.MaxBits || byteCount != (qty + 7) / 8 || pdu.Length != 6 + byteCount)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
         if (addr + qty > store.CoilCount)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         var values = new bool[qty];
@@ -183,7 +183,7 @@ public static class ModbusRequestHandler
     {
         if (pdu.Length < 6)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
 
         int addr = Frames.GetU16(pdu, 1);
@@ -191,11 +191,11 @@ public static class ModbusRequestHandler
         int byteCount = pdu[5];
         if (qty < 1 || qty > Frames.MaxWriteRegisters || byteCount != qty * 2 || pdu.Length != 6 + byteCount)
         {
-            throw new ModbusException(3);
+            throw ModbusException.IllegalDataValue();
         }
         if (addr + qty > store.HoldingRegisterCount)
         {
-            throw new ModbusException(2);
+            throw ModbusException.IllegalDataAddress();
         }
 
         var values = new ushort[qty];

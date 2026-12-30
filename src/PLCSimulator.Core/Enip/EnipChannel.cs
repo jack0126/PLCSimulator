@@ -61,10 +61,7 @@ public sealed class EnipChannel : ICommChannel
     /// <inheritdoc/>
     public Task StartAsync(CancellationToken ct = default)
     {
-        if (IsRunning)
-        {
-            throw new InvalidOperationException("EnipChannel 已在运行");
-        }
+        ChannelLifecycle.ThrowIfRunning(IsRunning, "EnipChannel");
 
         IPAddress host = _options.ListenLocalOnly ? IPAddress.Loopback : IPAddress.Any;
         _advertisedAddress = host.Equals(IPAddress.Any) ? ResolveLanAddress() : IPAddress.Loopback;
@@ -107,28 +104,12 @@ public sealed class EnipChannel : ICommChannel
         {
             client.Close();
         }
-        await WhenDone(_acceptLoop);
-        await WhenDone(_udpLoop);
+        await ChannelLifecycle.AwaitLoopQuietlyAsync(_acceptLoop);
+        await ChannelLifecycle.AwaitLoopQuietlyAsync(_udpLoop);
         _cts.Dispose();
         _cts = null;
         _acceptLoop = null;
         _udpLoop = null;
-    }
-
-    private static async Task WhenDone(Task? loop)
-    {
-        if (loop is null)
-        {
-            return;
-        }
-        try
-        {
-            await loop;
-        }
-        catch (Exception)
-        {
-            // 停止竞态（取消/套接字关闭）统一忽略
-        }
     }
 
     /// <summary>0.0.0.0 监听时 ListIdentity 应答里广播的网卡 IPv4；取不到回退 127.0.0.1。</summary>
@@ -190,13 +171,13 @@ public sealed class EnipChannel : ICommChannel
             while (!ct.IsCancellationRequested && client.Connected)
             {
                 idleCts.CancelAfter(idleTimeout);
-                byte[] headerBuf = await ReadExactAsync(stream, EnipProtocol.HeaderLength, idleCts.Token);
+                byte[] headerBuf = await StreamReads.ReadExactAsync(stream, EnipProtocol.HeaderLength, idleCts.Token);
                 if (!EnipProtocol.TryParseHeader(headerBuf, out EnipHeader header))
                 {
                     break;
                 }
                 byte[] payload = header.Length > 0
-                    ? await ReadExactAsync(stream, header.Length, idleCts.Token)
+                    ? await StreamReads.ReadExactAsync(stream, header.Length, idleCts.Token)
                     : [];
 
                 switch (header.Command)
@@ -348,20 +329,4 @@ public sealed class EnipChannel : ICommChannel
         EnipSymbolArea.Ir => $"{_options.Areas.IrName}{index}",
         _ => $"{_options.Areas.HrName}{index}",
     };
-
-    private static async Task<byte[]> ReadExactAsync(NetworkStream stream, int count, CancellationToken ct)
-    {
-        var buffer = new byte[count];
-        int read = 0;
-        while (read < count)
-        {
-            int n = await stream.ReadAsync(buffer.AsMemory(read, count - read), ct);
-            if (n == 0)
-            {
-                throw new EndOfStreamException();
-            }
-            read += n;
-        }
-        return buffer;
-    }
 }

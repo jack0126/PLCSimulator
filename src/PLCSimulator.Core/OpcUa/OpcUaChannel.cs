@@ -52,10 +52,7 @@ public sealed class OpcUaChannel : ICommChannel
     /// <inheritdoc/>
     public async Task StartAsync(CancellationToken ct = default)
     {
-        if (IsRunning)
-        {
-            throw new InvalidOperationException("OpcUaChannel 已在运行");
-        }
+        ChannelLifecycle.ThrowIfRunning(IsRunning, "OpcUaChannel");
 
         ApplicationConfiguration config = BuildConfiguration();
         EnsureApplicationCertificate(config);
@@ -90,17 +87,7 @@ public sealed class OpcUaChannel : ICommChannel
         }
         IsRunning = false;
         _cts!.Cancel();
-        try
-        {
-            if (_syncLoop is not null)
-            {
-                await _syncLoop;
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // 正常停止
-        }
+        await ChannelLifecycle.AwaitLoopAsync(_syncLoop);
         _cts.Dispose();
         _cts = null;
         _syncLoop = null;

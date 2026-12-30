@@ -5,11 +5,27 @@ namespace PLCSimulator.Core.Modbus;
 /// <summary>Modbus 异常响应：携带异常码（01 非法功能 / 02 非法地址 / 03 非法数据值 / 04 从站故障）。</summary>
 public sealed class ModbusException : Exception
 {
+    /// <summary>异常码：不支持的功能码。</summary>
+    public const byte IllegalFunctionCode = 1;
+    /// <summary>异常码：数据地址越界。</summary>
+    public const byte IllegalDataAddressCode = 2;
+    /// <summary>异常码：数量/长度/写入值非法。</summary>
+    public const byte IllegalDataValueCode = 3;
+    /// <summary>异常码：从站内部故障。</summary>
+    public const byte SlaveFailureCode = 4;
+
     /// <summary>异常码（写入响应 PDU 第 2 字节）。</summary>
     public byte Code { get; }
 
     /// <summary>按异常码构造，消息文本为「Modbus 异常码 XX」（十六进制）。</summary>
     public ModbusException(byte code) : base($"Modbus 异常码 {code:X2}") => Code = code;
+
+    /// <summary>不支持的功能码（01）。</summary>
+    public static ModbusException IllegalFunction() => new(IllegalFunctionCode);
+    /// <summary>数据地址越界（02）。</summary>
+    public static ModbusException IllegalDataAddress() => new(IllegalDataAddressCode);
+    /// <summary>数量/长度/写入值非法（03）。</summary>
+    public static ModbusException IllegalDataValue() => new(IllegalDataValueCode);
 }
 
 /// <summary>MBAP 头：事务 ID 2B + 协议 ID 2B + 长度 2B + 单元 ID 1B。</summary>

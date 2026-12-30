@@ -120,6 +120,17 @@ public sealed class RtuFrameAssembler
 /// </summary>
 public sealed class RtuServer : ICommChannel
 {
+    /// <summary>串口单次读超时（ms）：读循环按此粒度轮询，兼顾响应取消与 CPU 占用。</summary>
+    private const int PortReadTimeoutMs = 20;
+    /// <summary>读循环空闲轮询间隔（ms）。</summary>
+    private const int PollIntervalMs = 1;
+    /// <summary>端口异常（如被拔出）后的重试间隔（ms）。</summary>
+    private const int PortErrorRetryDelayMs = 50;
+    /// <summary>Stop 时等待读循环退出的上限（ms）。</summary>
+    private const int StopJoinWaitMs = 1000;
+    /// <summary>单次串口读取缓冲上限（字节）。</summary>
+    private const int ReadBufferSize = 512;
+
     private readonly PlcDataStore _store;
     private readonly RtuServerOptions _options;
     private readonly TrafficLog _log;
@@ -163,13 +174,10 @@ public sealed class RtuServer : ICommChannel
     {
         lock (_stateLock)
         {
-            if (IsRunning)
-            {
-                throw new InvalidOperationException("RtuServer 已在运行");
-            }
+            ChannelLifecycle.ThrowIfRunning(IsRunning, "RtuServer");
             var port = new SerialPort(
                 _options.PortName, _options.BaudRate, _options.Parity, _options.DataBits, _options.StopBits);
-            port.ReadTimeout = 20;
+            port.ReadTimeout = PortReadTimeoutMs;
             port.Open();
             _port = port;
             _cts = new CancellationTokenSource();
@@ -192,7 +200,7 @@ public sealed class RtuServer : ICommChannel
             _cts!.Cancel();
             try
             {
-                _readLoop!.Wait(1000);
+                _readLoop!.Wait(StopJoinWaitMs);
             }
             catch (AggregateException)
             {
@@ -209,7 +217,7 @@ public sealed class RtuServer : ICommChannel
     {
         var assembler = new RtuFrameAssembler(FrameGapMs(_options.BaudRate));
         var watch = Stopwatch.StartNew();
-        var buffer = new byte[512];
+        var buffer = new byte[ReadBufferSize];
         while (!ct.IsCancellationRequested)
         {
             try
@@ -233,7 +241,7 @@ public sealed class RtuServer : ICommChannel
                 {
                     HandleFrame(idleFrame);
                 }
-                Thread.Sleep(1);
+                Thread.Sleep(PollIntervalMs);
             }
             catch (OperationCanceledException)
             {
@@ -243,7 +251,7 @@ public sealed class RtuServer : ICommChannel
             {
                 if (!ct.IsCancellationRequested)
                 {
-                    Thread.Sleep(50); // 端口异常（如被拔出），稍后重试
+                    Thread.Sleep(PortErrorRetryDelayMs); // 端口异常（如被拔出），稍后重试
                 }
             }
         }
