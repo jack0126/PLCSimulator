@@ -498,6 +498,9 @@ public sealed class LadderEngine
             CoilKind.Mul => dest * operand,
             CoilKind.Div => dest / operand,
             CoilKind.Mod => dest % operand,
+            CoilKind.And => dest & operand,
+            CoilKind.Or => dest | operand,
+            CoilKind.Xor => dest ^ operand,
             _ => throw new InvalidOperationException($"不是寄存器操作线圈：{coil.Kind}"),
         };
         WriteWord(coil.Target, (ushort)(result & 0xFFFF));

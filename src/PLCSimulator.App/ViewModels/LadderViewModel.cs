@@ -856,11 +856,11 @@ public partial class LadderViewModel : ObservableObject
         var variableMap = SelectedCollection is { } collection
             ? collection.Model.Variables.ToDictionary(v => v.Name, StringComparer.Ordinal)
             : null;
-        bool needWord = LadderCellEditViewModel.NeedsWordTarget(key);
+        bool needWord = LadderCellEditViewModel.NeedsWordTarget(key, cell.IsOutput);
         // 位线圈（coil/set/rst）目标只允许 Y 区、寄存器操作线圈（mov/add/…）目标只允许 HR 区；
         // 原地址对新类型不再合法时改走对话框补地址
         bool bitMustBeCoil = LadderCellEditViewModel.IsBitCoilKey(key);
-        bool wordMustBeHr = LadderCellEditViewModel.IsWordCoilKey(key);
+        bool wordMustBeHr = LadderCellEditViewModel.IsWordCoilKey(key, cell.IsOutput);
         // 边沿触点地址可留空（能流边沿）；其余类型地址须对新类型有效才能免对话框直接切换
         bool direct = cell.Target.Length == 0
             ? key is "re" or "fe"

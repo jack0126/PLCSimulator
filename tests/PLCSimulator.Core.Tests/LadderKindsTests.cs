@@ -30,6 +30,9 @@ public class LadderKindsTests
     [InlineData(CoilKind.Mul, "mul")]
     [InlineData(CoilKind.Div, "div")]
     [InlineData(CoilKind.Mod, "mod")]
+    [InlineData(CoilKind.And, "and")]
+    [InlineData(CoilKind.Or, "or")]
+    [InlineData(CoilKind.Xor, "xor")]
     public void CoilText_CoversAllMembers(CoilKind kind, string text)
         => Assert.Equal(text, LadderKinds.CoilText(kind));
 
@@ -77,6 +80,9 @@ public class LadderKindsTests
     [InlineData("mul", CoilKind.Mul)]
     [InlineData("div", CoilKind.Div)]
     [InlineData("MOD", CoilKind.Mod)]
+    [InlineData("and", CoilKind.And)]
+    [InlineData("OR", CoilKind.Or)]
+    [InlineData(" xor ", CoilKind.Xor)]
     [InlineData("", CoilKind.None)]
     [InlineData("none", CoilKind.None)]
     public void TryParseCoil_ValidTexts(string text, CoilKind expected)
@@ -89,7 +95,8 @@ public class LadderKindsTests
     [InlineData(null)]
     [InlineData("no")] // 触点文本不落入线圈映射
     [InlineData("inv")]
-    [InlineData("and")]
+    [InlineData("not")] // 位取反不设线圈：仅与/或/异或
+    [InlineData("shl")]
     public void TryParseCoil_InvalidTexts_ReturnFalse(string? text)
         => Assert.False(LadderKinds.TryParseCoil(text, out _));
 

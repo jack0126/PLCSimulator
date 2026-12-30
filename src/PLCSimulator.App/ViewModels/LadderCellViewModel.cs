@@ -117,7 +117,7 @@ public partial class LadderCellViewModel : ObservableObject
             LadderKinds.Fe => "─┤↓├─",
             LadderKinds.Cmp => $"─┤{Symbol}├─",
             LadderKinds.Inv => "─┤N├─",
-            LadderKinds.Or => "─┤OR├─",
+            LadderKinds.Or when !IsOutput => "─┤OR├─",
             LadderKinds.Coil => "──( )──",
             LadderKinds.Set => "──(S)──",
             LadderKinds.Rst => "──(R)──",
@@ -127,6 +127,9 @@ public partial class LadderCellViewModel : ObservableObject
             LadderKinds.Mul => "──(×)──",
             LadderKinds.Div => "──(÷)──",
             LadderKinds.Mod => "──(%)──",
+            LadderKinds.And => "──(&)──",
+            LadderKinds.Or => "──(|)──",
+            LadderKinds.Xor => "──(^)──",
             _ => IsOutput ? "──( )──" : "───────",
         },
     };
@@ -139,6 +142,8 @@ public partial class LadderCellViewModel : ObservableObject
             LadderKinds.Cmp => $"{Target} {Symbol} {CmpValue}",
             LadderKinds.Inv => "能流取反",
             LadderKinds.Mov or LadderKinds.Add or LadderKinds.Sub or LadderKinds.Mul or LadderKinds.Div or LadderKinds.Mod
+                or LadderKinds.And or LadderKinds.Xor
+                or LadderKinds.Or when IsOutput
                 => $"{Target} {ArithAssign} {OperandText}",
             _ => Target,
         };
@@ -150,7 +155,11 @@ public partial class LadderCellViewModel : ObservableObject
         LadderKinds.Sub => "-=",
         LadderKinds.Mul => "×=",
         LadderKinds.Div => "÷=",
-        _ => "%=",
+        LadderKinds.And => "&=",
+        LadderKinds.Or => "|=",
+        LadderKinds.Xor => "^=",
+        LadderKinds.Mod => "%=",
+        _ => throw new InvalidOperationException($"未知寄存器操作线圈类型：{Kind}"),
     };
 
     private string OperandText => Operand.Length > 0 ? Operand : CmpValue.ToString();

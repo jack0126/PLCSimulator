@@ -76,7 +76,7 @@ public sealed class LadderContactDto
 /// <summary>线圈传输对象（对应 <c>&lt;Output&gt;</c> 元素）。</summary>
 public sealed class LadderCoilDto
 {
-    /// <summary>coil / set / rst / add / sub / mul / div / mod / mov</summary>
+    /// <summary>coil / set / rst / add / sub / mul / div / mod / mov / and / or / xor</summary>
     public string Type { get; set; } = "";
     /// <summary>目标地址面板记法（coil/set/rst 只允许 Y，寄存器操作线圈只允许 HR）。</summary>
     public string Target { get; set; } = "";
@@ -105,7 +105,7 @@ public static class LadderXml
     /// <summary>寄存器操作线圈类型（保存时写 Value/Operand 属性）。</summary>
     private static readonly HashSet<string> s_wordOpCoilTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "add", "sub", "mul", "div", "mod", "mov",
+        "add", "sub", "mul", "div", "mod", "mov", "and", "or", "xor",
     };
 
     /// <summary>将程序序列化为 XML 文本（含声明头，单集合文件）。</summary>
@@ -543,7 +543,7 @@ public static class LadderXml
         {
             if (!LadderKinds.TryParseCoil(output.Type, out CoilKind kind) || kind == CoilKind.None)
             {
-                errors.Add($"线圈类型无效：\"{output.Type}\"（支持 coil/set/rst/add/sub/mul/div/mod/mov）");
+                errors.Add($"线圈类型无效：\"{output.Type}\"（支持 coil/set/rst/add/sub/mul/div/mod/mov/and/or/xor）");
             }
             else if (kind.IsWordOp())
             {

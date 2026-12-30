@@ -47,21 +47,28 @@ public partial class LadderCellEditViewModel : ObservableObject
         new("mul", "乘  dest ×= 操作数", "LadderIcon.Coil", "×"),
         new("div", "除  dest ÷= 操作数", "LadderIcon.Coil", "÷"),
         new("mod", "求余  dest %= 操作数", "LadderIcon.Coil", "%"),
+        new("and", "位与  dest &= 操作数", "LadderIcon.Coil", "&", ShowSeparator: true),
+        new("or", "位或  dest |= 操作数", "LadderIcon.Coil", "|"),
+        new("xor", "位异或  dest ^= 操作数", "LadderIcon.Coil", "^"),
     ];
 
-    private static readonly string[] ArithKeys = ["mov", "add", "sub", "mul", "div", "mod"];
+    // 注意："or" 同时是能流逻辑或触点（ContactOptions）的类型键，本表判定必须结合槽位（isOutput），
+    // 仅输出槽算作寄存器操作线圈，触点槽的 "or" 走普通位触点路径
+    private static readonly string[] ArithKeys = ["mov", "add", "sub", "mul", "div", "mod", "and", "or", "xor"];
 
     /// <summary>按槽位取元件类型选项集（编辑对话框与单元格右键快速菜单共用同一列表）。</summary>
     internal static IReadOnlyList<TypeOption> OptionsFor(bool isOutput) => isOutput ? CoilOptions : ContactOptions;
 
-    /// <summary>该元件类型是否要求寄存器区（IR/HR）目标（cmp / 运算线圈）。</summary>
-    internal static bool NeedsWordTarget(string key) => key == CmpKey || ArithKeys.Contains(key);
+    /// <summary>该元件类型是否要求寄存器区（IR/HR）目标（cmp / 运算线圈）。
+    /// 运算线圈键仅在输出槽成立（"or" 与逻辑或触点键重叠，须带槽位判定）。</summary>
+    internal static bool NeedsWordTarget(string key, bool isOutput) => key == CmpKey || (isOutput && ArithKeys.Contains(key));
 
     /// <summary>该类型键是否为位线圈（coil/set/rst）：输出目标只允许线圈区 Y 与 Y 类型变量。</summary>
     internal static bool IsBitCoilKey(string key) => key is LadderKinds.Coil or LadderKinds.Set or LadderKinds.Rst;
 
-    /// <summary>该类型键是否为寄存器操作线圈（mov/add/sub/mul/div/mod）：输出目标只允许保持寄存器区 HR 与 HR 类型变量。</summary>
-    internal static bool IsWordCoilKey(string key) => ArithKeys.Contains(key);
+    /// <summary>该类型键是否为寄存器操作线圈（算术/位运算/赋值）：输出目标只允许保持寄存器区 HR 与 HR 类型变量。
+    /// 仅输出槽成立（"or" 与逻辑或触点键重叠，须带槽位判定）。</summary>
+    internal static bool IsWordCoilKey(string key, bool isOutput) => isOutput && ArithKeys.Contains(key);
 
     /// <summary>是否并联连线类型键（wire-* 前缀，快速菜单与编辑对话框共用判定）。</summary>
     internal static bool IsWireKey(string? key) => key is not null && key.StartsWith("wire", StringComparison.Ordinal);
@@ -162,7 +169,8 @@ public partial class LadderCellEditViewModel : ObservableObject
     [ObservableProperty]
     private string _errorText = "";
 
-    private static bool IsArith(string kind) => ArithKeys.Contains(kind);
+    /// <summary>选中键是否为寄存器操作线圈（结合槽位：触点槽的 "or" 是逻辑或触点，不算运算线圈）。</summary>
+    private bool IsArith(string kind) => IsOutput && ArithKeys.Contains(kind);
 
     private bool IsClearKind => SelectedKind == ClearKey;
 

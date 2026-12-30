@@ -43,7 +43,8 @@ public enum WireKind
     Thru = 4,
 }
 
-/// <summary>线圈类型：普通输出 / 置位 / 复位 / 加 / 减 / 乘 / 除 / 求余 / 赋值。</summary>
+/// <summary>线圈类型：普通输出 / 置位 / 复位 / 加 / 减 / 乘 / 除 / 求余 / 赋值 /
+/// 位与 / 位或 / 位异或。</summary>
 public enum CoilKind
 {
     None = 0,
@@ -56,6 +57,9 @@ public enum CoilKind
     Div = 7,
     Mod = 8,
     Mov = 9,
+    And = 10,
+    Or = 11,
+    Xor = 12,
 }
 
 /// <summary>线圈谓词。</summary>
@@ -63,7 +67,8 @@ public static class LadderOps
 {
     /// <summary>是否为寄存器操作线圈（运算 dest op= 操作数 或 赋值 dest = 操作数，目标均为寄存器区）。</summary>
     public static bool IsWordOp(this CoilKind kind) =>
-        kind is CoilKind.Mov or CoilKind.Add or CoilKind.Sub or CoilKind.Mul or CoilKind.Div or CoilKind.Mod;
+        kind is CoilKind.Mov or CoilKind.Add or CoilKind.Sub or CoilKind.Mul or CoilKind.Div or CoilKind.Mod
+            or CoilKind.And or CoilKind.Or or CoilKind.Xor;
 }
 
 /// <summary>触点：no/nc/or 目标为位区（X/Y），cmp 目标为寄存器区（ir/hr）并与 CompareValue 按 Op 比较，
@@ -76,7 +81,7 @@ public readonly record struct LadderContact(
     int CompareValue = 0,
     string? Variable = null);
 
-/// <summary>线圈：coil/set/rst 目标只允许线圈区（Y）；寄存器操作线圈（运算/赋值）目标只允许保持寄存器区（HR），
+/// <summary>线圈：coil/set/rst 目标只允许线圈区（Y）；寄存器操作线圈（运算/赋值/位运算）目标只允许保持寄存器区（HR），
 /// 操作数取 RegisterOperand（IR/HR 寄存器）或 ConstOperand（常量，RegisterOperand 为 null 时）。
 /// Variable/OperandVariable 非 null 时表示目标/操作数为 $变量名（引擎启动时回写真实地址）。</summary>
 public readonly record struct LadderCoil(

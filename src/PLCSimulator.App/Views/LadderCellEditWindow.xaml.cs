@@ -107,8 +107,8 @@ public partial class LadderCellEditWindow : Window
     {
         string kind = _viewModel.SelectedKind;
         // 运算线圈输出目标仅 HR；比较目标与操作数寄存器为 IR/HR；输出线圈目标仅 Y；触点目标 X/Y
-        bool hrOnly = !isOperand && LadderCellEditViewModel.IsWordCoilKey(kind);
-        bool wordContext = isOperand || LadderCellEditViewModel.NeedsWordTarget(kind);
+        bool hrOnly = !isOperand && LadderCellEditViewModel.IsWordCoilKey(kind, _viewModel.IsOutput);
+        bool wordContext = isOperand || LadderCellEditViewModel.NeedsWordTarget(kind, _viewModel.IsOutput);
 
         var candidates = new List<(string Value, string Hint)>();
         if (wordContext)

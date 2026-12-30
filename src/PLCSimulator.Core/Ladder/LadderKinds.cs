@@ -22,7 +22,7 @@ public static class LadderKinds
     public const string Cmp = "cmp";
     /// <summary>取反触点（能流反转，无地址）。</summary>
     public const string Inv = "inv";
-    /// <summary>逻辑或触点（上游能流与位地址逻辑或）。</summary>
+    /// <summary>逻辑或触点（上游能流与位地址逻辑或）；位或线圈（dest |= 操作数）共用同一文本。</summary>
     public const string Or = "or";
 
     // 线圈类型文本
@@ -44,6 +44,10 @@ public static class LadderKinds
     public const string Div = "div";
     /// <summary>求余线圈（dest %= 操作数，零操作数跳过）。</summary>
     public const string Mod = "mod";
+    /// <summary>位与线圈（dest &= 操作数）。</summary>
+    public const string And = "and";
+    /// <summary>位异或线圈（dest ^= 操作数）。</summary>
+    public const string Xor = "xor";
 
     /// <summary>触点类型 → 文本（None → 空串占位，用于保留空槽布局）。</summary>
     public static string ContactText(ContactKind kind) => kind switch
@@ -90,6 +94,9 @@ public static class LadderKinds
         CoilKind.Mul => Mul,
         CoilKind.Div => Div,
         CoilKind.Mod => Mod,
+        CoilKind.And => And,
+        CoilKind.Or => Or,
+        CoilKind.Xor => Xor,
         _ => throw new InvalidOperationException($"未知线圈类型：{kind}"),
     };
 
@@ -108,6 +115,9 @@ public static class LadderKinds
             Mul => CoilKind.Mul,
             Div => CoilKind.Div,
             Mod => CoilKind.Mod,
+            And => CoilKind.And,
+            Or => CoilKind.Or,
+            Xor => CoilKind.Xor,
             _ => (CoilKind)(-1),
         };
         return (int)kind != -1;

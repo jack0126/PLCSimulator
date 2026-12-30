@@ -385,6 +385,102 @@ public class LadderEngineTests
     }
 
     [Fact]
+    public async Task BitOpsCoils_AndOr_ExecuteWhenPowered()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var hr0 = new TargetRef(DataArea.HoldingRegister, 0);
+        // X00 闭合 → HR00 &= 0x00FF；X01 闭合 → HR00 |= 0x1000（幂等，重复扫描结果稳定）
+        var andRung = Rung((ContactKind.No, Di(0)));
+        andRung.Output = new LadderCoil(CoilKind.And, hr0, 0x00FF);
+        var orRung = Rung((ContactKind.No, Di(1)));
+        orRung.Output = new LadderCoil(CoilKind.Or, hr0, 0x1000);
+        program.Rungs.AddRange([andRung, orRung]);
+        var engine = new LadderEngine(store, program);
+
+        store.WriteRegister(0, 0xF0F0);
+        engine.Start();
+        await Task.Delay(LadderEngine.TickMs * 4); // 能流为假：不执行
+        Assert.Equal((ushort)0xF0F0, store.ReadHoldingRegisters(0, 1)[0]);
+        store.WriteDiscreteInput(0, true); // 0xF0F0 & 0x00FF = 0x00F0
+        await WaitForAsync(() => store.ReadHoldingRegisters(0, 1)[0] == 0x00F0);
+        store.WriteDiscreteInput(1, true); // 0x00F0 | 0x1000 = 0x10F0
+        await WaitForAsync(() => store.ReadHoldingRegisters(0, 1)[0] == 0x10F0);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public async Task BitOpsCoils_Xor_FireOncePerEdge()
+    {
+        var store = new PlcDataStore();
+        var program = new LadderProgram();
+        var hr0 = new TargetRef(DataArea.HoldingRegister, 0);
+        // 异或每周期重复执行会翻转，配上升沿触点仅脉冲一次，结果稳定可断言
+        var xorRung = Rung((ContactKind.Re, Di(0)));
+        xorRung.Output = new LadderCoil(CoilKind.Xor, hr0, 0x000F);
+        program.Rungs.Add(xorRung);
+        var engine = new LadderEngine(store, program);
+
+        store.WriteRegister(0, 0x1234);
+        engine.Start();
+        // 先等基线建立（首次观察只记录不导通），期间值不变
+        await WaitForAsync(() => engine.SnapshotResults() is [[_]]);
+        await Task.Delay(LadderEngine.TickMs * 2);
+        Assert.Equal((ushort)0x1234, store.ReadHoldingRegisters(0, 1)[0]);
+        store.WriteDiscreteInput(0, true);
+        await WaitForAsync(() => store.ReadHoldingRegisters(0, 1)[0] == 0x123B);
+        await Task.Delay(LadderEngine.TickMs * 4); // 无新边沿：不再重复执行
+        Assert.Equal((ushort)0x123B, store.ReadHoldingRegisters(0, 1)[0]);
+        await engine.StopAsync();
+    }
+
+    [Fact]
+    public void LadderXml_BitOpsCoilRoundTrip()
+    {
+        var program = new LadderProgram();
+        var hr0 = new TargetRef(DataArea.HoldingRegister, 0);
+        var hr1 = new TargetRef(DataArea.HoldingRegister, 1);
+        var andRung = new LadderRung();
+        andRung.Output = new LadderCoil(CoilKind.And, hr0, 0, hr1); // 寄存器操作数
+        var orRung = new LadderRung();
+        orRung.Output = new LadderCoil(CoilKind.Or, hr0, 0x0F0F); // 常量操作数
+        var xorRung = new LadderRung();
+        xorRung.Output = new LadderCoil(CoilKind.Xor, hr0, 0xFF00);
+        program.Rungs.AddRange([andRung, orRung, xorRung]);
+
+        string xml = LadderXml.Save(program);
+        Assert.Contains("<Output Type=\"and\" Target=\"HR00\" Operand=\"HR01\" />", xml);
+        Assert.Contains("<Output Type=\"or\" Target=\"HR00\" Value=\"3855\" />", xml);
+        Assert.Contains("<Output Type=\"xor\" Target=\"HR00\" Value=\"65280\" />", xml);
+
+        var (parsed, errors) = LadderXml.Parse(xml);
+        Assert.Empty(errors);
+        Assert.Equal(3, parsed.Rungs.Count);
+        Assert.Equal(CoilKind.And, parsed.Rungs[0].Output!.Value.Kind);
+        Assert.Equal(hr1, parsed.Rungs[0].Output!.Value.RegisterOperand);
+        Assert.Equal(CoilKind.Or, parsed.Rungs[1].Output!.Value.Kind);
+        Assert.Equal(0x0F0F, parsed.Rungs[1].Output!.Value.ConstOperand);
+        Assert.Equal(CoilKind.Xor, parsed.Rungs[2].Output!.Value.Kind);
+    }
+
+    [Fact]
+    public void LadderXml_BitOpsCoil_RejectsInvalidTargets()
+    {
+        // 位与目标只能是保持寄存器区
+        var (p1, e1) = LadderXml.Parse("""
+        <LadderProgram><Rung><Output Type="and" Target="IR00" Value="15"/></Rung></LadderProgram>
+        """);
+        Assert.Contains(e1, e => e.Contains("保持寄存器区"));
+        Assert.Empty(p1.Rungs);
+        // 位或目标为位区 → 拒绝
+        var (p2, e2) = LadderXml.Parse("""
+        <LadderProgram><Rung><Output Type="or" Target="Y00" Value="15"/></Rung></LadderProgram>
+        """);
+        Assert.Contains(e2, e => e.Contains("寄存器区"));
+        Assert.Empty(p2.Rungs);
+    }
+
+    [Fact]
     public async Task ArithCoil_SubUnderflow_WrapsTo16Bit()
     {
         var store = new PlcDataStore();
