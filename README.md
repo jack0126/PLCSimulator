@@ -175,7 +175,7 @@ PLCSimulator.slnx
 ├── MqttDemo/                       # 控制台 Demo：MQTT 订阅/读写/独立内置 broker（check）
 ├── VersionHistory.md               # 版本记录
 └── docs/
-    ├── PLC仿真器设计方案.md         # 完整设计方案（v1.7）
+    ├── PLC仿真器设计方案.md         # 完整设计方案（v1.10）
     └── 梯形图使用说明.md           # 梯形图功能使用说明
 ```
 
@@ -206,7 +206,7 @@ PLCSimulator.slnx
 
 ## 📖 文档
 
-详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.10，对应实现 v1.0.3，多协议通道、通讯方式五选一、端口说明与前缀别名等变更未发布）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
+详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.10，对应实现 v1.0.4，含多协议通道、通讯方式五选一、端口说明与前缀别名等变更）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
 
 ## 📄 许可证
 
