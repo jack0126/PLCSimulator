@@ -3,6 +3,10 @@
     <Project Path="src/PLCSimulator.App/PLCSimulator.App.csproj" />
     <Project Path="src/PLCSimulator.Core/PLCSimulator.Core.csproj" />
   </Folder>
+  <Project Path="McpChatDemo/McpChatDemo.csproj" />
+  <Project Path="OpcUaDemo/OpcUaDemo.csproj" />
+  <Project Path="EtherNetIPDemo/EtherNetIPDemo.csproj" />
+  <Project Path="MqttDemo/MqttDemo.csproj" />
   <Folder Name="/tests/">
     <Project Path="tests/PLCSimulator.Core.Tests/PLCSimulator.Core.Tests.csproj" />
   </Folder>

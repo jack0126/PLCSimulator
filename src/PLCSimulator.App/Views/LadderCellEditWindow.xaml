@@ -112,7 +112,7 @@
             </ComboBox.ItemTemplate>
         </ComboBox>
 
-        <TextBlock Text="操作数寄存器（可选，IR00 / HR00；留空用常量）" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding ShowArith, Converter={StaticResource BoolToVis}}"/>
+        <TextBlock Text="{Binding OperandLabelText}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="{Binding ShowArith, Converter={StaticResource BoolToVis}}"/>
         <TextBox x:Name="OperandBox" Text="{Binding OperandText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
                  Height="30" Padding="8,0" Visibility="{Binding ShowArith, Converter={StaticResource BoolToVis}}"/>
         <Popup x:Name="OperandPopup" PlacementTarget="{Binding ElementName=OperandBox}" Placement="Bottom"

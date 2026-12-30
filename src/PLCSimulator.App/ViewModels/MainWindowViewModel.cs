@@ -1,24 +1,20 @@
+using System.ComponentModel;
 using System.Diagnostics;
-using System.IO;
-using System.Net;
-using System.Net.Sockets;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Ladder;
 using PLCSimulator.Core.Logging;
-using PLCSimulator.Core.Modbus;
 
 namespace PLCSimulator.App.ViewModels;
 
-/// <summary>主窗口视图模型：TCP/RTU/梯形图/MCP 的启停编排、连接设置持久化与子视图模型组合根。</summary>
+/// <summary>主窗口视图模型：通讯通道（Modbus TCP/RTU 等）/梯形图/MCP 的启停编排、连接设置持久化与子视图模型组合根。</summary>
 public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IAddressLockProvider
 {
     private readonly PlcDataStore _store = new();
     private readonly TrafficLog _trafficLog = new();
     private readonly IDialogService _dialogs;
     private readonly Action _shutdownApplication;
-    private TcpServer? _server;
 
     /// <summary>组合根：创建各子视图模型并接线联动，随后载入持久化设置、刷新串口列表并自动载入梯形图集合。
     /// shutdownApplication 由主窗口注入（关闭当前应用进程），保持 VM 层零 WPF 依赖。</summary>
@@ -33,13 +29,18 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         // 底部日志区两张卡片各自的 VM；MCP 日志服务实例同时注入 MCP 服务 VM 供主机记录
         CommLog = new CommLogViewModel(_trafficLog);
         McpLog = new McpLogViewModel();
-        // RTU 串口服务 VM：配置页串口参数数据源，启停由本 VM 编排
+        // 通讯通道 VM：每种通讯方式一个实现，统一经 Channels 列表编排启停/状态/配置（新增协议在此追加）
+        Tcp = new ModbusTcpViewModel(_store, _trafficLog, this);
         Rtu = new RtuViewModel(_store, _trafficLog, this);
+        Mqtt = new MqttViewModel(_store, _trafficLog, this, Panel);
+        OpcUa = new OpcUaViewModel(_store, this, Panel);
+        Enip = new EnipViewModel(_store, this, Panel);
+        Channels = [Tcp, Rtu, Mqtt, OpcUa, Enip];
         // MCP 服务生命周期由 McpViewModel 管理，随主“启动/停止”联动
         Mcp = new McpViewModel(_store, Panel, LadderEngine, this, () => IsRunning, McpLog.Service);
         // 工具栏视图模型：启停委托回调本 VM 的编排逻辑，快照/设置导入导出/主题/设置入口自持
         Toolbar = new ToolbarViewModel(_store, LadderEngine, this,
-            StartAsync, StopAsync, CanStart, CanStop, SaveSettings, dialogs, () => dialogs.ShowSettings(this), RestartApp, () => !IsAnyRunning,
+            StartAsync, StopAsync, CanStart, CanStop, SaveSettings, dialogs, () => dialogs.ShowSettings(this), RestartApp, () => !IsRunning,
             () => Ladder.HasUnsavedChanges);
         // 四区表格各有一个专属子类 VM（区域与标题在子类构造中固定），梯形图运行期间写入的地址视为锁定，手动编辑给出提示而非静默覆盖
         Coils = new CoilsViewModel(_store, this, this);
@@ -47,16 +48,11 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         InputRegisters = new InputRegistersViewModel(_store, this, this);
         HoldingRegisters = new HoldingRegistersViewModel(_store, this, this);
         Areas = [Coils, DiscreteInputs, InputRegisters, HoldingRegisters];
-        // RTU 运行状态变化影响连接设置可编辑性与状态栏，统一在此回传通知
-        Rtu.PropertyChanged += (_, e) =>
+        // 任一通道运行状态变化影响连接设置可编辑性与状态栏，统一在此回传通知
+        foreach (ICommChannelViewModel channel in Channels)
         {
-            if (e.PropertyName == nameof(RtuViewModel.IsRunning))
-            {
-                OnPropertyChanged(nameof(IsAnyRunning));
-                OnPropertyChanged(nameof(CanEditConnectionSettings));
-                Toolbar.RefreshConnectionCommands();
-            }
-        };
+            channel.PropertyChanged += OnChannelPropertyChanged;
+        }
         LoadSettings();
         Rtu.RefreshPorts();
         // 梯形图集合从 Ladders 目录自动载入（无文件时建默认"主程序"）
@@ -81,8 +77,23 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     /// <summary>MCP 服务视图模型（MCP服务页与配置页 MCP 卡片的数据源）。</summary>
     public McpViewModel Mcp { get; }
 
-    /// <summary>RTU 串口服务视图模型（配置页 RTU 卡片的数据源，启停随主“启动/停止”联动）。</summary>
+    /// <summary>Modbus TCP 服务视图模型（配置页 TCP 卡片的数据源，启停随主“启动/停止”联动）。</summary>
+    public ModbusTcpViewModel Tcp { get; }
+
+    /// <summary>Modbus RTU 串口服务视图模型（配置页 RTU 卡片的数据源，启停随主“启动/停止”联动）。</summary>
     public RtuViewModel Rtu { get; }
+
+    /// <summary>MQTT 通道视图模型（配置页 MQTT 卡片的数据源，启停随主“启动/停止”联动）。</summary>
+    public MqttViewModel Mqtt { get; }
+
+    /// <summary>OPC UA 通道视图模型（配置页 OPC-UA 卡片的数据源，启停随主“启动/停止”联动）。</summary>
+    public OpcUaViewModel OpcUa { get; }
+
+    /// <summary>EtherNet/IP 通道视图模型（配置页 EtherNet-IP 卡片的数据源，启停随主“启动/停止”联动）。</summary>
+    public EnipViewModel Enip { get; }
+
+    /// <summary>通讯通道视图模型列表（启停编排、状态栏与连接设置统一按此接口驱动；新增通讯方式加入此列表即可）。</summary>
+    public IReadOnlyList<ICommChannelViewModel> Channels { get; }
 
     /// <summary>顶部工具栏视图模型（启停/快照/主题/设置按钮的数据源）。</summary>
     public ToolbarViewModel Toolbar { get; }
@@ -109,18 +120,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
 
     // ---------- 连接控制 ----------
 
-    /// <summary>TCP 监听端口文本（配置页输入，启动前经规范化校验）。</summary>
-    [ObservableProperty]
-    private string _portText = "502";
-
-    /// <summary>TCP 是否仅监听本机（取消后监听 0.0.0.0，局域网可接入）。</summary>
-    [ObservableProperty]
-    private bool _listenLocalOnly = true;
-
-    /// <summary>TCP 服务是否运行中（工具栏主“启动/停止”的目标状态）。</summary>
-    [ObservableProperty]
-    private bool _isRunning;
-
     /// <summary>状态栏运行状态文本（已停止 / 运行中等）。</summary>
     [ObservableProperty]
     private string _statusText = "已停止";
@@ -133,17 +132,53 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     [ObservableProperty]
     private string _hintText = "";
 
-    /// <summary>任一服务（TCP 或 RTU）运行中，驱动状态胶囊圆点与底色。</summary>
-    public bool IsAnyRunning => IsRunning || Rtu.IsRunning;
+    /// <summary>任一通讯通道运行中，驱动状态胶囊圆点与底色、工具栏启停命令可用性。</summary>
+    public bool IsRunning => Channels.Any(c => c.IsRunning);
 
-    /// <summary>服务停止后才允许修改连接类配置（TCP 端口/仅本机、RTU 启用与串口参数），这些值在启动时一次性读取，运行中改值不会生效。</summary>
-    public bool CanEditConnectionSettings => !IsAnyRunning;
+    /// <summary>全部通道停止后才允许修改连接类配置（各通道启用开关与连接参数），这些值在启动时一次性读取，运行中改值不会生效。</summary>
+    public bool CanEditConnectionSettings => !IsRunning;
 
-    partial void OnIsRunningChanged(bool value)
+    /// <summary>通道 IsRunning 变化统一回传：刷新运行态派生属性与依赖方（面板标签、工具栏命令）。</summary>
+    private void OnChannelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        OnPropertyChanged(nameof(IsAnyRunning));
-        OnPropertyChanged(nameof(CanEditConnectionSettings));
-        Toolbar.RefreshConnectionCommands();
+        if (e.PropertyName == nameof(ICommChannelViewModel.IsRunning))
+        {
+            OnPropertyChanged(nameof(IsRunning));
+            OnPropertyChanged(nameof(CanEditConnectionSettings));
+            Panel.CanEditLabel = !IsRunning;
+            Toolbar.RefreshConnectionCommands();
+        }
+    }
+
+    // ---------- 通讯方式（五选一） ----------
+
+    /// <summary>通讯方式下拉候选（配置页数据源，五选一互斥）。</summary>
+    public sealed record CommModeOption(CommMode Mode, string Label);
+
+    /// <summary>当前通讯方式：Modbus-TCP / Modbus-RTU / MQTT / OPC-UA / EtherNet-IP 五选一，切换时同步各通道启用标记。</summary>
+    [ObservableProperty]
+    private CommMode _commMode = CommMode.ModbusTcp;
+
+    /// <summary>通讯方式下拉候选列表。</summary>
+    public IReadOnlyList<CommModeOption> CommModeOptions { get; } =
+    [
+        new(CommMode.ModbusTcp, "Modbus-TCP"),
+        new(CommMode.ModbusRtu, "Modbus-RTU"),
+        new(CommMode.Mqtt, "MQTT"),
+        new(CommMode.OpcUa, "OPC-UA"),
+        new(CommMode.EtherNetIp, "EtherNet-IP"),
+    ];
+
+    partial void OnCommModeChanged(CommMode value) => ApplyCommMode(value);
+
+    /// <summary>五选一互斥：仅所选通道置为启用，其余通道参数保留但停用（不随“启动/停止”开启）。</summary>
+    private void ApplyCommMode(CommMode value)
+    {
+        Tcp.Enabled = value == CommMode.ModbusTcp;
+        Rtu.Enabled = value == CommMode.ModbusRtu;
+        Mqtt.Enabled = value == CommMode.Mqtt;
+        OpcUa.Enabled = value == CommMode.OpcUa;
+        Enip.Enabled = value == CommMode.EtherNetIp;
     }
 
     /// <summary>是否启用梯形图功能（配置页勾选；启用后扫描引擎随“启动/停止”同步开关）。</summary>
@@ -238,7 +273,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             area.Refresh(FloatWordOrder);
         }
 
-        if (_server is not null || Rtu.IsRunning)
+        if (IsRunning)
         {
             StatusText = BuildStatus();
             StatText = Rtu.CrcErrorCount > 0
@@ -250,61 +285,50 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
 
     private string BuildStatus()
     {
-        var parts = new List<string>();
-        if (_server is not null)
-        {
-            parts.Add($"TCP :{_server.Port} · 客户端 {_server.ClientCount}");
-        }
-        if (Rtu.IsRunning)
-        {
-            parts.Add($"RTU {Rtu.StatusLabel}");
-        }
+        var parts = Channels
+            .Where(c => c.IsRunning)
+            .Select(c => $"{c.DisplayName} {c.StatusLabel}")
+            .ToList();
         return parts.Count == 0 ? "已停止" : "运行中 · " + string.Join("  |  ", parts);
     }
 
     private async Task StartAsync()
     {
-        // 启用梯形图时先做连通性预检：存在连不通的路线即取消整个启动（TCP/RTU/MCP 均不启动）并列出原因；
+        // 启用梯形图时先做连通性预检：存在连不通的路线即取消整个启动（各通道与 MCP 均不启动）并列出原因；
         // 预检是启动路径的唯一校验入口，下方 StartWithServer 按 connectivityPrechecked 跳过引擎内重复校验
         if (LadderEnabled && Ladder.PrecheckConnectivity())
         {
             return;
         }
-        if (!int.TryParse(PortText.Trim(), out int port) || port is < 1 or > 65535)
-        {
-            HintText = "TCP 端口无效（1~65535）";
-            return;
-        }
 
-        var server = new TcpServer(_store, new TcpServerOptions
+        // 各启用通道独立启动：单通道失败仅提示、不阻断其余通道（修正该通道配置后可重新点"启动"拉起未运行通道）
+        var errors = new List<string>();
+        foreach (ICommChannelViewModel channel in Channels)
         {
-            Port = port,
-            Address = ListenLocalOnly ? IPAddress.Loopback : IPAddress.Any,
-        }, _trafficLog);
-        try
-        {
-            await server.StartAsync();
-        }
-        catch (Exception ex) when (ex is SocketException or IOException)
-        {
-            HintText = $"TCP 启动失败：{ex.Message}";
-            return;
-        }
-
-        // 启用 RTU 时同步启动；RTU 失败仅提示，不阻断 TCP（可稍后修正串口配置再重启）
-        if (Rtu.Enabled)
-        {
-            string? rtuError = Rtu.TryStart();
-            if (rtuError is not null)
+            if (!channel.Enabled)
             {
-                HintText = rtuError;
+                continue;
+            }
+            string? error = await channel.TryStartAsync();
+            if (error is not null)
+            {
+                errors.Add(error);
             }
         }
+        if (!IsRunning)
+        {
+            // 五选一不变式保证恒有一个协议通道启用，通道启动失败时 errors 必非空；无错误却未运行仅属防御场景
+            HintText = errors.Count > 0
+                ? string.Join("；", errors)
+                : "通讯服务未能启动，请检查配置页的通讯方式与连接参数";
+            return;
+        }
+        if (errors.Count > 0)
+        {
+            HintText = string.Join("；", errors);
+        }
 
-        _server = server;
-        PortText = server.Port.ToString();
         CommLog.Reset();
-        IsRunning = true;
         StatusText = BuildStatus();
 
         // 启用梯形图时同步启动扫描引擎（无梯级时静默跳过）；连通性已由启动入口预检，跳过引擎内重复校验
@@ -313,7 +337,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             Ladder.StartWithServer(connectivityPrechecked: true);
         }
 
-        // 启用 MCP 服务时同步启动；失败仅提示，不阻断 TCP（与 RTU 同语义）
+        // 启用 MCP 服务时同步启动；失败仅提示，不阻断（与通道同语义）
         if (Mcp.Enabled)
         {
             await Mcp.StartWithServerAsync();
@@ -329,24 +353,31 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         await Ladder.StopWithServerAsync();
         // 无条件停止：即便此刻 host 内部已短暂为空（排队重启占用 gate），也要置目标状态为停止，阻止后续重启复活
         await Mcp.StopWithServerAsync();
-        Rtu.Stop();
-        TcpServer? server = _server;
-        if (server is not null)
+        foreach (ICommChannelViewModel channel in Channels)
         {
-            await server.StopAsync();
-            _server = null;
+            await channel.StopAsync();
         }
-        IsRunning = false;
         StatusText = BuildStatus();
         StatText = "";
     }
 
     // ---------- 关窗清理与设置持久化 ----------
 
-    /// <summary>关窗清理：同步停止 RTU、TCP 与 MCP 服务，避免进程存活期间串口/端口残留占用。</summary>
+    /// <summary>关窗清理：同步停止全部通讯通道、MCP 与梯形图引擎，避免进程存活期间串口/端口残留占用。</summary>
     public void ShutdownServices()
     {
-        Rtu.Stop();
+        foreach (ICommChannelViewModel channel in Channels)
+        {
+            try
+            {
+                // 切到线程池等待，避免 UI 同步上下文下 StopAsync 续延死锁
+                Task.Run(() => channel.StopAsync()).GetAwaiter().GetResult();
+            }
+            catch
+            {
+                // 关窗清理失败忽略，进程退出由系统回收
+            }
+        }
         Mcp.Shutdown();
         try
         {
@@ -355,20 +386,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         catch
         {
             // 关窗清理失败忽略，进程退出由系统回收
-        }
-        TcpServer? server = _server;
-        _server = null;
-        if (server is not null)
-        {
-            try
-            {
-                // 切到线程池等待，避免 UI 同步上下文下 StopAsync 续延死锁
-                Task.Run(() => server.StopAsync()).GetAwaiter().GetResult();
-            }
-            catch
-            {
-                // 关窗清理失败忽略，进程退出由系统回收
-            }
         }
     }
 
@@ -381,43 +398,79 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         {
             return;
         }
+        SettingsStore.ModbusTcpConfig tcp = s.ModbusTcp ?? new();
         // 旧版可保存 " 502"/"+502" 一类脏串，而输入框过滤会在打开设置时把非法初值静默回退清空——载入时先规范化，重置发生时给出提示
-        string normalizedPort = NormalizePortText(s.PortText);
-        if (normalizedPort != s.PortText)
+        string normalizedPort = ModbusTcpViewModel.NormalizePortText(tcp.PortText);
+        if (normalizedPort != tcp.PortText)
         {
-            HintText = $"端口配置无效（\"{s.PortText}\"），已重置为 {normalizedPort}";
+            HintText = $"端口配置无效（\"{tcp.PortText}\"），已重置为 {normalizedPort}";
         }
-        PortText = normalizedPort;
-        ListenLocalOnly = s.ListenLocalOnly;
-        Rtu.Enabled = s.RtuEnabled;
+        Tcp.Enabled = tcp.Enabled;
+        Tcp.PortText = normalizedPort;
+        Tcp.ListenLocalOnly = tcp.ListenLocalOnly;
+        SettingsStore.ModbusRtuConfig rtu = s.ModbusRtu ?? new();
+        Rtu.Enabled = rtu.Enabled;
         LadderEnabled = s.LadderEnabled;
         Mcp.ApplySavedSettings(s.McpEnabled, s.McpListenLocalOnly);
         LogCollapsed = s.LogCollapsed;
         Ladder.LastXmlDir = s.LadderDialogDir;
-        Rtu.SelectedComPort = s.SelectedComPort; // 可用性由随后的 RefreshPorts 校验回退
-        if (Rtu.BaudRates.Contains(s.SelectedBaudRate))
+        Rtu.SelectedComPort = rtu.SelectedComPort; // 可用性由随后的 RefreshPorts 校验回退
+        if (Rtu.BaudRates.Contains(rtu.SelectedBaudRate))
         {
-            Rtu.SelectedBaudRate = s.SelectedBaudRate;
+            Rtu.SelectedBaudRate = rtu.SelectedBaudRate;
         }
-        if (Rtu.DataBitsOptions.Contains(s.SelectedDataBits))
+        if (Rtu.DataBitsOptions.Contains(rtu.SelectedDataBits))
         {
-            Rtu.SelectedDataBits = s.SelectedDataBits;
+            Rtu.SelectedDataBits = rtu.SelectedDataBits;
         }
-        if (Rtu.ParityOptions.Contains(s.SelectedParity))
+        if (Rtu.ParityOptions.Contains(rtu.SelectedParity))
         {
-            Rtu.SelectedParity = s.SelectedParity;
+            Rtu.SelectedParity = rtu.SelectedParity;
         }
-        if (Rtu.StopBitsOptions.Contains(s.SelectedStopBits))
+        if (Rtu.StopBitsOptions.Contains(rtu.SelectedStopBits))
         {
-            Rtu.SelectedStopBits = s.SelectedStopBits;
+            Rtu.SelectedStopBits = rtu.SelectedStopBits;
         }
-    }
-
-    /// <summary>端口文本规范化：Trim 并剥前导 + 号后为有效端口则采用，否则回退默认 502。</summary>
-    private static string NormalizePortText(string? raw)
-    {
-        string trimmed = (raw ?? "").Trim().TrimStart('+');
-        return int.TryParse(trimmed, out int port) && port is >= 1 and <= 65535 ? trimmed : "502";
+        SettingsStore.MqttConfig mqtt = s.Mqtt ?? new();
+        Mqtt.Enabled = mqtt.Enabled;
+        Mqtt.BrokerHost = mqtt.BrokerHost;
+        Mqtt.BrokerPortText = mqtt.BrokerPortText;
+        Mqtt.ClientId = mqtt.ClientId;
+        Mqtt.TopicPrefix = mqtt.TopicPrefix;
+        Mqtt.PublishIntervalText = mqtt.PublishIntervalText;
+        Mqtt.Username = mqtt.Username;
+        Mqtt.Password = mqtt.Password;
+        Mqtt.BuiltInBrokerEnabled = mqtt.BuiltInBrokerEnabled;
+        Mqtt.BuiltInBrokerPortText = mqtt.BuiltInBrokerPortText;
+        Mqtt.BuiltInBrokerListenLocalOnly = mqtt.BuiltInBrokerListenLocalOnly;
+        SettingsStore.OpcUaConfig opcua = s.OpcUa ?? new();
+        OpcUa.Enabled = opcua.Enabled;
+        // 脏端口串规范化回退 4840（NormalizePortText 的回退值是 Modbus 的 502，不适用本通道）
+        string opcuaPort = (opcua.PortText ?? "").Trim().TrimStart('+');
+        OpcUa.PortText = int.TryParse(opcuaPort, out int op) && op is >= 1 and <= 65535 ? op.ToString() : "4840";
+        OpcUa.ListenLocalOnly = opcua.ListenLocalOnly;
+        SettingsStore.EnipConfig enip = s.Enip ?? new();
+        Enip.Enabled = enip.Enabled;
+        // 脏端口串规范化回退 44818（NormalizePortText 的回退值是 Modbus 的 502，不适用本通道）
+        string enipPort = (enip.PortText ?? "").Trim().TrimStart('+');
+        Enip.PortText = int.TryParse(enipPort, out int ep) && ep is >= 1 and <= 65535 ? ep.ToString() : "44818";
+        Enip.ListenLocalOnly = enip.ListenLocalOnly;
+        // 通讯方式五选一：按持久化的各通道启用标记回推下拉选项（旧配置多个启用时按 TCP>RTU>MQTT>OPC-UA>ENIP 取先，全未启用回退 Modbus-TCP）
+        bool anyCommEnabled = Tcp.Enabled || Rtu.Enabled || Mqtt.Enabled || OpcUa.Enabled || Enip.Enabled;
+        CommMode = Tcp.Enabled ? CommMode.ModbusTcp
+            : Rtu.Enabled ? CommMode.ModbusRtu
+            : Mqtt.Enabled ? CommMode.Mqtt
+            : OpcUa.Enabled ? CommMode.OpcUa
+            : Enip.Enabled ? CommMode.EtherNetIp
+            : CommMode.ModbusTcp;
+        // 回推结果与当前值相同时属性回调不触发，这里显式对齐一次启用标记（保证五选一互斥恒成立）
+        ApplyCommMode(CommMode);
+        // 旧版允许各协议独立全部禁用，新模型不存在该状态：回退启用 Modbus-TCP 时给出提示，避免静默改写用户配置
+        if (!anyCommEnabled)
+        {
+            string fallbackHint = "旧配置中各通讯协议均未启用，已按五选一模型回退为 Modbus-TCP";
+            HintText = HintText.Length > 0 ? $"{HintText}；{fallbackHint}" : fallbackHint;
+        }
     }
 
     /// <summary>将当前全部连接/显示/面板设置写回 settings.json（关窗、启停与相关变更后调用；写盘失败静默忽略）。</summary>
@@ -431,19 +484,52 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         SettingsStore.Save(new SettingsStore.Settings
         {
             Theme = ThemeManager.Current,
-            PortText = PortText,
-            ListenLocalOnly = ListenLocalOnly,
-            RtuEnabled = Rtu.Enabled,
+            ModbusTcp = new SettingsStore.ModbusTcpConfig
+            {
+                Enabled = Tcp.Enabled,
+                PortText = Tcp.PortText,
+                ListenLocalOnly = Tcp.ListenLocalOnly,
+            },
+            ModbusRtu = new SettingsStore.ModbusRtuConfig
+            {
+                Enabled = Rtu.Enabled,
+                SelectedComPort = Rtu.SelectedComPort,
+                SelectedBaudRate = Rtu.SelectedBaudRate,
+                SelectedDataBits = Rtu.SelectedDataBits,
+                SelectedParity = Rtu.SelectedParity,
+                SelectedStopBits = Rtu.SelectedStopBits,
+            },
+            Mqtt = new SettingsStore.MqttConfig
+            {
+                Enabled = Mqtt.Enabled,
+                BrokerHost = Mqtt.BrokerHost,
+                BrokerPortText = Mqtt.BrokerPortText,
+                ClientId = Mqtt.ClientId,
+                TopicPrefix = Mqtt.TopicPrefix,
+                PublishIntervalText = Mqtt.PublishIntervalText,
+                Username = Mqtt.Username,
+                Password = Mqtt.Password,
+                BuiltInBrokerEnabled = Mqtt.BuiltInBrokerEnabled,
+                BuiltInBrokerPortText = Mqtt.BuiltInBrokerPortText,
+                BuiltInBrokerListenLocalOnly = Mqtt.BuiltInBrokerListenLocalOnly,
+            },
+            OpcUa = new SettingsStore.OpcUaConfig
+            {
+                Enabled = OpcUa.Enabled,
+                PortText = OpcUa.PortText,
+                ListenLocalOnly = OpcUa.ListenLocalOnly,
+            },
+            Enip = new SettingsStore.EnipConfig
+            {
+                Enabled = Enip.Enabled,
+                PortText = Enip.PortText,
+                ListenLocalOnly = Enip.ListenLocalOnly,
+            },
             LadderEnabled = LadderEnabled,
             McpEnabled = Mcp.Enabled,
             McpListenLocalOnly = Mcp.ListenLocalOnly,
             LogCollapsed = LogCollapsed,
             LadderDialogDir = Ladder.LastXmlDir,
-            SelectedComPort = Rtu.SelectedComPort,
-            SelectedBaudRate = Rtu.SelectedBaudRate,
-            SelectedDataBits = Rtu.SelectedDataBits,
-            SelectedParity = Rtu.SelectedParity,
-            SelectedStopBits = Rtu.SelectedStopBits,
             Panel = Panel.CaptureConfig(),
         });
     }
@@ -490,4 +576,14 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             ? "已复位：四区数据清零（引擎运行中，梯级驱动的地址将随扫描回写）"
             : "已复位：四区数据全部清零";
     }
+}
+
+/// <summary>对外通讯方式（配置页五选一下拉，Modbus-TCP 与 Modbus-RTU 为互斥的两种独立协议）。</summary>
+public enum CommMode
+{
+    ModbusTcp,
+    ModbusRtu,
+    Mqtt,
+    OpcUa,
+    EtherNetIp,
 }

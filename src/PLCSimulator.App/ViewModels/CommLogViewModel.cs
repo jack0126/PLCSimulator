@@ -67,7 +67,7 @@ public partial class CommLogViewModel : ObservableObject
                 Logs.Add(new LogLine(
                     entry.Timestamp.ToString("HH:mm:ss.fff"),
                     isRx ? "RX" : "TX",
-                    entry.Hex));
+                    entry.Text ?? entry.Hex));
                 _hasNewLogs = true;
             }
         }

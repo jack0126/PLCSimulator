@@ -1,7 +1,8 @@
 namespace PLCSimulator.Core.Data;
 
-/// <summary>地址目标引用，仅接受面板记法 "X00"（离散输入）/ "Y00"（线圈）/
-/// "IR00"（输入寄存器）/ "HR00"（保持寄存器）。</summary>
+/// <summary>地址目标引用，接受面板记法（默认 "X00" 离散输入 / "Y00" 线圈 / "IR00" 输入寄存器 / "HR00" 保持寄存器）。
+/// 规范名 X/Y/IR/HR 恒可解析；<see cref="Notation"/> 配置的自定义端口名作为等价别名一并接受
+/// （同名冲突时自定义名优先、长前缀优先命中）。</summary>
 public readonly record struct TargetRef(DataArea Area, int Address)
 {
     /// <summary>地址编号只接受纯十进制数字（不允许空白、正负号、千分位）。</summary>
@@ -22,7 +23,8 @@ public readonly record struct TargetRef(DataArea Area, int Address)
         return int.TryParse(text, out value);
     }
 
-    /// <summary>解析面板记法地址（大小写不敏感，编号为纯十进制）；失败返回 false，不抛异常。</summary>
+    /// <summary>解析面板记法地址（面板/梯形图编辑/MCP 输入；大小写不敏感，编号为纯十进制）：
+    /// 规范名 X/Y/IR/HR 恒可用，自定义端口名等价；失败返回 false，不抛异常。</summary>
     public static bool TryParse(string? text, out TargetRef target)
     {
         target = default;
@@ -31,25 +33,16 @@ public readonly record struct TargetRef(DataArea Area, int Address)
             return false;
         }
         text = text.Trim();
-        // X/Y 记法：X=离散输入（1x）、Y=线圈（0x），编号为十进制
-        if (text.Length > 1 && (text[0] is 'X' or 'x' or 'Y' or 'y')
-            && TryParseNumber(text[1..], out int xyAddress))
+        // 候选已按长度降序，长前缀先命中避免 I/IR 类歧义
+        foreach ((string prefix, DataArea area) in Notation.Candidates())
         {
-            target = new TargetRef(
-                char.ToUpperInvariant(text[0]) == 'X' ? DataArea.DiscreteInput : DataArea.Coil,
-                xyAddress);
-            return true;
-        }
-        // IR/HR 记法：输入寄存器（3x）/ 保持寄存器（4x），编号为十进制
-        if (text.Length > 2
-            && TryParseNumber(text[2..], out int wordAddress)
-            && (text.StartsWith("IR", StringComparison.OrdinalIgnoreCase)
-                || text.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
-        {
-            target = new TargetRef(
-                char.ToUpperInvariant(text[0]) == 'I' ? DataArea.InputRegister : DataArea.HoldingRegister,
-                wordAddress);
-            return true;
+            if (text.Length > prefix.Length
+                && text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && TryParseNumber(text[prefix.Length..], out int address))
+            {
+                target = new TargetRef(area, address);
+                return true;
+            }
         }
         return false;
     }
@@ -57,16 +50,6 @@ public readonly record struct TargetRef(DataArea Area, int Address)
     /// <summary>是否位区目标（线圈 / 离散输入）。</summary>
     public bool IsBitArea => Area is DataArea.Coil or DataArea.DiscreteInput;
 
-    /// <summary>回写面板记法（两位零填充，如 X00 / HR12）。</summary>
-    public override string ToString()
-    {
-        string prefix = Area switch
-        {
-            DataArea.Coil => "Y",
-            DataArea.DiscreteInput => "X",
-            DataArea.InputRegister => "IR",
-            _ => "HR",
-        };
-        return $"{prefix}{Address:D2}";
-    }
+    /// <summary>回写面板记法（两位零填充，前缀取 <see cref="Notation"/> 当前配置，如 X00 / HR12）。</summary>
+    public override string ToString() => $"{Notation.For(Area)}{Address:D2}";
 }

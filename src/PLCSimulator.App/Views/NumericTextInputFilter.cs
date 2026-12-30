@@ -16,10 +16,13 @@ public enum InputFilterMode
     Hex,
     /// <summary>仅十进制数字（点数、端口、行数等纯数字输入）。</summary>
     Digits,
+    /// <summary>仅 ASCII 字母且最多 4 位，小写键入/粘贴自动转大写（面板区前缀等自定义名称输入）。</summary>
+    Letters,
 }
 
 /// <summary>
 /// TextBox 附加属性：按键入/粘贴字符拦截非法输入（粘贴串 Trim 并剥去前导 + 号后合法则接受修剪结果），
+/// Letters 模式小写转大写（键入/粘贴/拖放同规则），
 /// 拖放含非法字符集时在 PreviewDrop 直接拒绝（不插入、不产生撤销记录），
 /// 结构性非法等罕见路径经 TextChanged 回退到最近一次合法文本，见 <see cref="InputFilterMode"/>。
 /// 范围校验（0~65535、1~256 等）仍在确认/提交时进行。
@@ -30,6 +33,7 @@ public static class NumericTextInputFilter
     private static readonly Regex U16Allowed = new(@"^(?:[0-9]*|0[xX][0-9a-fA-F]*)\z", RegexOptions.Compiled);
     private static readonly Regex HexAllowed = new(@"^(?:[0-9a-fA-F]*|0[xX][0-9a-fA-F]*)\z", RegexOptions.Compiled);
     private static readonly Regex DigitsAllowed = new(@"^[0-9]*\z", RegexOptions.Compiled);
+    private static readonly Regex LettersAllowed = new(@"^[A-Z]{0,4}\z", RegexOptions.Compiled);
     // 拖放字符集预检（结构合法性由插入后的 TextChanged 兜底）
     private static readonly Regex U16Chars = new(@"^[0-9a-fA-FxX]*\z", RegexOptions.Compiled);
     private static readonly Regex HexChars = U16Chars;
@@ -65,6 +69,7 @@ public static class NumericTextInputFilter
     private static Regex AllowedRegex(TextBox box) => GetMode(box) switch
     {
         InputFilterMode.Digits => DigitsAllowed,
+        InputFilterMode.Letters => LettersAllowed,
         InputFilterMode.Hex => HexAllowed,
         _ => U16Allowed,
     };
@@ -73,15 +78,18 @@ public static class NumericTextInputFilter
     {
         var box = (TextBox)sender;
         Regex allowed = AllowedRegex(box);
+        // Letters 模式小写自动转大写；转换发生后默认插入路径会写回原文，须自行落文本
+        bool upper = GetMode(box) == InputFilterMode.Letters;
+        string input = upper ? e.Text.ToUpperInvariant() : e.Text;
         // 模拟本次输入（粘贴时为整串）落入选区后的文本
         string head = box.Text.Remove(box.SelectionStart, box.SelectionLength);
-        string prospective = head.Insert(box.SelectionStart, e.Text);
-        if (allowed.IsMatch(prospective)) return;
+        string prospective = head.Insert(box.SelectionStart, input);
+        if (!upper && allowed.IsMatch(prospective)) return;
 
-        // 粘贴容错：下游解析器（U16Value.Parse/int.TryParse）接受首尾空白与前导 + 号，
-        // 修剪后合法则接受修剪结果，避免带空白的复制粘贴被静默拒绝
+        // 粘贴容错：数值模式下游解析器（U16Value.Parse/int.TryParse）接受首尾空白与前导 + 号，
+        // 修剪后合法则接受修剪结果，避免带空白的复制粘贴被静默拒绝；Letters（前缀名）不含 + 号，仅修剪空白
         e.Handled = true;
-        string normalized = e.Text.Trim().TrimStart('+');
+        string normalized = upper ? input.Trim() : input.Trim().TrimStart('+');
         if (normalized.Length == 0) return;
         string candidate = head.Insert(box.SelectionStart, normalized);
         if (!allowed.IsMatch(candidate)) return;
@@ -99,6 +107,29 @@ public static class NumericTextInputFilter
         if (!hasUnicode && !e.Data.GetDataPresent(DataFormats.Text)) return;
         object? data = hasUnicode ? e.Data.GetData(DataFormats.UnicodeText) : e.Data.GetData(DataFormats.Text);
         string dropped = data as string ?? "";
+        if (GetMode(box) == InputFilterMode.Letters)
+        {
+            // 与键入/粘贴同规则：小写转大写，整体合法则自行插入，否则拒绝（不落文本、无撤销记录、光标不受扰）
+            string normalized = dropped.Trim().ToUpperInvariant();
+            if (normalized.Length == 0)
+            {
+                e.Handled = true;
+                return;
+            }
+            string head = box.Text.Remove(box.SelectionStart, box.SelectionLength);
+            string candidate = head.Insert(box.SelectionStart, normalized);
+            if (!AllowedRegex(box).IsMatch(candidate))
+            {
+                e.Handled = true;
+                return;
+            }
+            int caret = box.SelectionStart + normalized.Length;
+            e.Handled = true;
+            box.Text = candidate;
+            box.CaretIndex = caret;
+            box.SelectionLength = 0;
+            return;
+        }
         Regex chars = GetMode(box) switch
         {
             InputFilterMode.Digits => DigitsChars,

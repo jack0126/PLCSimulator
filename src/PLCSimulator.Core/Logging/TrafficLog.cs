@@ -1,6 +1,6 @@
 namespace PLCSimulator.Core.Logging;
 
-/// <summary>报文方向（相对本机 Modbus 从站服务）。</summary>
+/// <summary>报文方向（相对本机通讯服务）。</summary>
 public enum TrafficDirection
 {
     /// <summary>收到上位机请求。</summary>
@@ -9,8 +9,11 @@ public enum TrafficDirection
     Tx,
 }
 
-/// <summary>一条报文日志：时间戳 / 方向 / 字节数 / 空格分隔的十六进制文本。</summary>
-public sealed record TrafficLogEntry(DateTime Timestamp, TrafficDirection Direction, int Size, string Hex);
+/// <summary>
+/// 一条报文日志：时间戳 / 方向 / 字节数 / 空格分隔的十六进制文本；
+/// <paramref name="Text"/> 为可选的可读标注（如 MQTT 的 topic 说明），UI 优先展示它。
+/// </summary>
+public sealed record TrafficLogEntry(DateTime Timestamp, TrafficDirection Direction, int Size, string Hex, string? Text = null);
 
 /// <summary>
 /// 报文级通讯日志：环形缓冲（默认 1000 条），高频通信时 UI 不洪泛。
@@ -22,8 +25,6 @@ public sealed class TrafficLog
     private int _head;
     private int _count;
 
-    /// <summary>环形缓冲容量（保留条数上限）。</summary>
-    public int Capacity => _buffer.Length;
     /// <summary>累计收包数（覆盖旧条目不减少，<see cref="Clear"/> 清零）。</summary>
     public int RxCount { get; private set; }
     /// <summary>累计发包数（同 <see cref="RxCount"/>）。</summary>
@@ -35,10 +36,10 @@ public sealed class TrafficLog
         _buffer = new TrafficLogEntry[capacity];
     }
 
-    /// <summary>追加一条报文（线程安全）：写入环形缓冲并按方向累计计数，满容量覆盖最旧条目。</summary>
-    public void Add(TrafficDirection direction, byte[] data)
+    /// <summary>追加一条报文（线程安全）：写入环形缓冲并按方向累计计数，满容量覆盖最旧条目；text 为可选可读标注。</summary>
+    public void Add(TrafficDirection direction, byte[] data, string? text = null)
     {
-        var entry = new TrafficLogEntry(DateTime.Now, direction, data.Length, FormatHex(data));
+        var entry = new TrafficLogEntry(DateTime.Now, direction, data.Length, FormatHex(data), text);
         lock (_lock)
         {
             _buffer[_head] = entry;

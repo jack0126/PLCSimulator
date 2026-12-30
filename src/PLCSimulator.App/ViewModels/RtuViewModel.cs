@@ -9,10 +9,11 @@ using PLCSimulator.Core.Modbus;
 namespace PLCSimulator.App.ViewModels;
 
 /// <summary>
-/// RTU 串口服务视图模型：串口列表与参数配置（配置页数据源）、随主“启动/停止”联动的串口服务生命周期。
+/// Modbus RTU 串口服务视图模型（<see cref="ICommChannelViewModel"/> 实现）：
+/// 串口列表与参数配置（配置页数据源）、随主"启动/停止"联动的串口服务生命周期。
 /// 连接参数仅在启动时一次性读取，运行中改值不生效（由主 VM 的 CanEditConnectionSettings 置灰）。
 /// </summary>
-public partial class RtuViewModel : ObservableObject
+public partial class RtuViewModel : ObservableObject, ICommChannelViewModel
 {
     private readonly PlcDataStore _store;
     private readonly TrafficLog _trafficLog;
@@ -62,7 +63,10 @@ public partial class RtuViewModel : ObservableObject
     [ObservableProperty]
     private string _selectedStopBits = "1";
 
-    /// <summary>是否启用 RTU 串口服务（配置页勾选；启用后随“启动/停止”同步开关）。</summary>
+    /// <inheritdoc/>
+    public string DisplayName => "Modbus-RTU";
+
+    /// <summary>是否启用 RTU 串口服务（由主 VM 通讯方式五选一下拉同步；启用后随“启动/停止”同步开关）。</summary>
     [ObservableProperty]
     private bool _enabled;
 
@@ -89,8 +93,8 @@ public partial class RtuViewModel : ObservableObject
         SelectedComPort = selected is not null && ComPorts.Contains(selected) ? selected : ComPorts.FirstOrDefault();
     }
 
-    /// <summary>按当前配置启动串口服务；成功返回 null，失败返回错误描述（主 VM 编排调用）。</summary>
-    public string? TryStart()
+    /// <inheritdoc/>
+    public async Task<string?> TryStartAsync()
     {
         if (string.IsNullOrEmpty(SelectedComPort))
         {
@@ -111,7 +115,7 @@ public partial class RtuViewModel : ObservableObject
         }, _trafficLog);
         try
         {
-            server.Start();
+            await server.StartAsync();
         }
         catch (Exception ex)
         {
@@ -123,8 +127,8 @@ public partial class RtuViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>停止串口服务；先复位状态再关闭，串口异常不会导致 IsRunning 卡死。</summary>
-    public void Stop()
+    /// <inheritdoc/>
+    public async Task StopAsync()
     {
         if (_server is null)
         {
@@ -135,7 +139,7 @@ public partial class RtuViewModel : ObservableObject
         IsRunning = false;
         try
         {
-            server.Stop();
+            await server.StopAsync();
         }
         catch (Exception ex)
         {

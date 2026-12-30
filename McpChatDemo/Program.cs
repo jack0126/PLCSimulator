@@ -25,7 +25,17 @@ internal static class Program
             Name = "PlcChatDemo",
             Endpoint = new Uri(McpEndpoint),
         });
-        var mcp = await McpClient.CreateAsync(transport);
+        McpClient mcp;
+        try
+        {
+            mcp = await McpClient.CreateAsync(transport);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"    连接失败：{ex.Message}");
+            Console.WriteLine("    请确认 PLCSimulator 已启动、配置页勾选了 MCP 服务且已点“启动”（端点 " + McpEndpoint + "）");
+            return 1;
+        }
         var tools = await mcp.ListToolsAsync();
         Console.WriteLine($"    已连接，服务端：{mcp.ServerInfo?.Name} v{mcp.ServerInfo?.Version}，可用工具 {tools.Count} 个：");
         foreach (var tool in tools)

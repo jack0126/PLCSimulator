@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 与 Core 的 MqttChannel 同版本，复用 MqttTopics/MqttPayload 约定（4.3.x 起内置 broker 已在主包内） -->
+    <PackageReference Include="MQTTnet" Version="4.3.7.1207" />
+    <ProjectReference Include="../src/PLCSimulator.Core/PLCSimulator.Core.csproj" />
+  </ItemGroup>
+
+</Project>

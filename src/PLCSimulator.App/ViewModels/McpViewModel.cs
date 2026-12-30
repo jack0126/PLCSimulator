@@ -25,6 +25,24 @@ public partial class McpViewModel : ObservableObject
         _reporter = reporter;
         _isServerRunning = isServerRunning;
         _log = log;
+        Notation.Changed += RefreshNotationTexts;
+    }
+
+    /// <summary>只读点位说明文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
+    public string NotationReadonlyText => $"{Notation.Input} 输入端口 / {Notation.InputRegister} 输入寄存器";
+
+    /// <summary>可读写点位说明文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
+    public string NotationReadWriteText => $"{Notation.Output} 输出端口 / {Notation.HoldingRegister} 保持寄存器";
+
+    /// <summary>面板记法示例文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
+    public string NotationAddressText => $"{Notation.Input}00 / {Notation.Output}00 / {Notation.InputRegister}00 / {Notation.HoldingRegister}00";
+
+    /// <summary>区前缀改名后刷新三处记法文案。</summary>
+    private void RefreshNotationTexts()
+    {
+        OnPropertyChanged(nameof(NotationReadonlyText));
+        OnPropertyChanged(nameof(NotationReadWriteText));
+        OnPropertyChanged(nameof(NotationAddressText));
     }
 
     /// <summary>构造期载入已保存配置的守卫：置位期间属性变更只同步值与通知，不触发启停联动。</summary>

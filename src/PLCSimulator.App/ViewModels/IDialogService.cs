@@ -24,9 +24,12 @@ public interface IDialogService
     /// <summary>梯形图单元格编辑对话框：返回编辑结果（取消返回 null）。</summary>
     LadderCellEditModel? ShowLadderCellEdit(LadderCellEditModel current);
 
-    /// <summary>面板寄存器编辑对话框：返回新值（取消返回 null）。</summary>
-    ushort? ShowRegisterEdit(string tag, ushort currentValue);
+    /// <summary>面板寄存器编辑对话框（ushort 值重载）：返回新值与端口说明（取消返回 null）；canEditLabel 为 false 时端口说明输入锁定。</summary>
+    (ushort Value, string Label)? ShowPointEdit(string tag, ushort currentValue, string currentLabel, bool canEditLabel);
 
-    /// <summary>配置窗口（模态）：主窗口视图模型作为其数据上下文（绑定 Rtu.*/Mcp.*/PortText 等主 VM 路径，签名收紧保证编译期检查）。</summary>
+    /// <summary>X/Y 点位编辑对话框（bool 通断值重载）：返回新通断值与端口说明（取消返回 null）；canEditLabel 为 false 时端口说明输入锁定。</summary>
+    (bool Value, string Label)? ShowPointEdit(string tag, bool currentValue, string currentLabel, bool canEditLabel);
+
+    /// <summary>配置窗口（模态）：主窗口视图模型作为其数据上下文（绑定 Tcp.*/Rtu.*/Mcp.* 等主 VM 路径，签名收紧保证编译期检查）。</summary>
     void ShowSettings(MainWindowViewModel viewModel);
 }

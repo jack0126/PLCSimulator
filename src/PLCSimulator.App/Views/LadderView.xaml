@@ -374,8 +374,9 @@
                                 <DockPanel LastChildFill="True" Height="22">
                                         <ComboBox Width="80" DockPanel.Dock="Left"
                                               Style="{StaticResource VarFieldComboBox}"
-                                              ItemsSource="{Binding Areas}" SelectedItem="{Binding SelectedArea}"
-                                              ToolTip="变量类型：Y=线圈 / HR=保持寄存器"/>
+                                              ItemsSource="{Binding Areas}" SelectedValuePath="Value"
+                                              SelectedValue="{Binding SelectedArea}"
+                                              ToolTip="{Binding AreaTypeTip}"/>
                                         <Rectangle Width="1" DockPanel.Dock="Left" Fill="{DynamicResource Line}" Margin="1,0"/>
                                     <!-- 变量名：默认只读且不可聚焦，双击进入编辑，失焦恢复只读 -->
                                     <TextBox Width="160" DockPanel.Dock="Left" Padding="2,0" VerticalContentAlignment="Center" MaxLength="24"

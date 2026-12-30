@@ -127,13 +127,13 @@
                             <Border Style="{StaticResource PermBadge}" BorderBrush="{DynamicResource Ok}">
                                 <TextBlock Text="只读" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
                             </Border>
-                            <TextBlock Style="{StaticResource CardBody}" Text="X 输入端口 / IR 输入寄存器"/>
+                            <TextBlock Style="{StaticResource CardBody}" Text="{Binding NotationReadonlyText}"/>
                         </DockPanel>
                         <DockPanel Margin="0,7,0,0">
                             <Border Style="{StaticResource PermBadge}" BorderBrush="{DynamicResource Orange}">
                                 <TextBlock Text="可读写" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Orange}"/>
                             </Border>
-                            <TextBlock Style="{StaticResource CardBody}" Text="Y 输出端口 / HR 保持寄存器"/>
+                            <TextBlock Style="{StaticResource CardBody}" Text="{Binding NotationReadWriteText}"/>
                         </DockPanel>
                     </StackPanel>
                 </Border>
@@ -144,10 +144,10 @@
                             <TextBlock Style="{StaticResource MiniTitle}" Text="地址与工具"/>
                         </DockPanel>
                         <TextBlock Style="{StaticResource CardBody}" Margin="0,8,0,0">
-                            <Run Text="地址仅接受面板记法 "/><Run Text="X00 / Y00 / IR00 / HR00" FontFamily="Consolas"/><Run Text="，X/Y 端口可通过面板别名识别真实端口。"/>
+                            <Run Text="地址接受面板记法 "/><Run Text="{Binding NotationAddressText, Mode=OneWay}" FontFamily="Consolas"/><Run Text="（端口名可在 配置→面板点位 自定义，自定义名与默认记法 X/Y/IR/HR 均可解析），端口说明仅用于识别端口用途，不能作为读写地址。"/>
                         </TextBlock>
                         <TextBlock Style="{StaticResource CardBody}" Margin="0,7,0,0">
-                            <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、别名与当前值。"/>
+                            <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、端口说明与当前值。"/>
                         </TextBlock>
                     </StackPanel>
                 </Border>

@@ -10,10 +10,14 @@
 |---|---|
 | **Modbus TCP Server** | 默认监听 `:502`，支持多客户端并发、空闲超时踢除、UnitId 过滤 |
 | **Modbus RTU Server** | 串口通信，CRC16 校验，静默 + 预期长度混合切帧 |
+| **MQTT 通道** | 作为 MQTT 客户端连接 broker：周期发布面板点位遥测 JSON，订阅 Y/HR 写入指令 topic，断线自动重连；可选启用**内置 broker**（MQTTnet 内嵌服务端，默认 1883 仅本机），免装外部 broker 即可联调 |
+| **OPC UA Server** | opc.tcp 服务器（默认 `:4840`，匿名 + SecurityPolicy None）：PLCSimulator/X|Y|IR|HR 地址空间（NodeId 为两位补零面板记法如 `X00`/`HR12`），Y/HR 可写、X/IR 只读 |
+| **EtherNet/IP 适配器** | TCP `:44818` CIP 显式消息：Symbol 类符号寻址读写（端口名 + 0 基下标，如 X0/Y1/IR7/HR12），UDP ListIdentity 广播发现；不做 ForwardOpen 隐式 I/O |
+| **通讯方式五选一** | 配置页下拉互斥启用 Modbus-TCP / Modbus-RTU / MQTT / OPC-UA / EtherNet-IP 之一，仅显示所选协议设置卡片，其余参数保留 |
 | **四区寄存器模型** | 线圈 `0x` / 离散输入 `1x` / 输入寄存器 `3x` / 保持寄存器 `4x`（每区 65536 点），作为系统唯一状态源 |
 | **手动编辑** | 四区表格与面板直接改值，寄存器多视图（十进制 / HEX / 二进制 / 浮点） |
 | **梯形图（基础位逻辑）** | 表格化编辑器按梯级组织常开/常闭触点与线圈/置位/复位，另支持比较元件、能流取反/逻辑或与运算线圈（add/sub/mul/div/mod，16 位无符号）；**自定义变量**（集合内声明 `$名`，启动时从 0xF000 起自动分配真实地址）；梯级拖拽排序与元件拖拽移动；集合支持保存与重新载入；50ms 扫描执行，随主"启动/停止"联动，运行中实时高亮导通路径 |
-| **面板页** | X/Y 指示灯面板模拟现场按钮与信号灯，点击翻转、双击改寄存器，支持一键弹出到独立窗口调试（关闭后自动迁回） |
+| **面板页** | X/Y 指示灯面板模拟现场按钮与信号灯，点击翻转、双击弹出端口编辑框（通断/数值与端口说明一并修改），各点位可设端口说明（服务运行中锁定），四区名称前缀可自定义（默认 X/Y/IR/HR，自定义名是展示别名、规范名恒可解析；面板/梯形图/MCP 记法随改名同步，梯形图文件恒存默认记法不受影响），支持一键弹出到独立窗口调试（关闭后自动迁回） |
 | **报文级通讯日志** | hex 帧收发记录（RX/TX 着色），联调排障必备 |
 | **快照持久化** | 四区值（稀疏）一键保存/载入（全量还原），面板页另有一键复位四区数据 |
 | **设置导入/导出** | 工具栏设置菜单一键导出/导入 zip（设置 + 全部梯形图集合），导入后重启应用整体替换配置目录 |
@@ -85,15 +89,17 @@ MCP 工具列表：
 
 | 工具 | 说明 |
 |---|---|
-| `list_panel_points` | 列出面板点位（只读） |
+| `list_panel_points` | 列出面板点位、端口说明与当前值（只读） |
 | `read_x` / `read_y` | 读取 X/Y 位区 |
 | `write_y` | 写入 Y 位区 |
 | `read_ir` / `read_hr` | 读取输入/保持寄存器 |
 | `write_hr` | 写入保持寄存器 |
 
-### McpChatDemo
+读写地址仅接受面板记法（默认 `X00` / `Y00` / `IR00` / `HR00`；区前缀可在配置页自定义，自定义名作为展示别名，规范名恒可解析）；端口说明（如 `Y00(照明灯开关)`）仅用于把业务意图映射到地址，不能作为读写地址，可先调 `list_panel_points` 查询。
 
-`McpChatDemo` 是一个独立控制台程序，演示「大模型 → MCP 工具 → PLC 点位」的完整链路：连接 PLCSimulator 的 MCP 服务，列出工具，由大模型决定是否调用工具并自动执行，输出最终回答。
+### 演示客户端
+
+**McpChatDemo** —— 独立控制台程序，演示「大模型 → MCP 工具 → PLC 点位」的完整链路：连接 PLCSimulator 的 MCP 服务，列出工具，由大模型决定是否调用工具并自动执行，输出最终回答。
 
 运行前在 `McpChatDemo/Program.cs` 顶部的配置区修改 MCP 端点、大模型 Base URL、API Key 与模型名，然后：
 
@@ -104,6 +110,14 @@ dotnet run --project McpChatDemo
 **MCP 服务页聊天演示**
 
 ![McpChatDemo](assets/mcp-chat-demo.png)
+
+**OpcUaDemo / EtherNetIPDemo / MqttDemo** —— 三个协议通道的控制台演示客户端（均已挂入解决方案）：
+
+- `OpcUaDemo`：OPC UA 客户端浏览/监视/单点读写，经 AccessLevel 判可写、不硬编码区名
+- `EtherNetIPDemo`：EtherNet/IP 显式消息读写、ListIdentity 发现与监视，端口名读 `settings.json` 按面板补零记法
+- `MqttDemo`：MQTT 遥测订阅/读写，可独立拉起内置 broker（复用 Core 组件，默认仅本机）
+
+三者均提供 `check` 子命令一键全自动验证通道行为（`dotnet run --project OpcUaDemo -- check` 等）。
 
 ### 模拟量仿真（输入寄存器 3x / 保持寄存器 4x）
 
@@ -121,7 +135,7 @@ dotnet run --project McpChatDemo
 ## 🏗 架构
 
 ```text
-上位机 / HMI ──TCP/RTU──▶ Modbus 服务 ──▶ PLC 数据区（唯一状态源）
+上位机 / HMI ──Modbus/MQTT/OPC UA/EnIP──▶ 通讯通道（模块化） ──▶ PLC 数据区（唯一状态源）
                                              ▲
                      梯形图引擎 / 手动编辑 ───┘
                                              ▲
@@ -137,13 +151,17 @@ dotnet run --project McpChatDemo
 PLCSimulator.slnx
 ├── src/
 │   ├── PLCSimulator.Core/          # 纯逻辑库（net8.0）
-│   │   ├── Data/                   # PlcDataStore、浮点编解码、快照、目标引用
+│   │   ├── Data/                   # PlcDataStore、浮点编解码、快照、目标引用、Notation 端口名
+│   │   ├── Communication/          # ICommChannel 通道抽象与点位快照
 │   │   ├── Modbus/                 # 自研协议栈：Crc16、Frames、TcpServer、RtuServer
+│   │   ├── Mqtt/                   # MQTT 通道（MQTTnet 客户端 + 内置 broker）与载荷编解码
+│   │   ├── OpcUa/                  # OPC UA 通道（参考栈服务器、地址空间、节点管理）
+│   │   ├── Enip/                   # EtherNet/IP 通道（自研封装层 + CIP 显式消息）
 │   │   ├── Ladder/                 # 梯形图引擎、程序模型、自定义变量、XML 存取
 │   │   └── Logging/                # TrafficLog 报文日志
 │   └── PLCSimulator.App/           # WPF 前端（net8.0-windows，MVVM）
 │       ├── Mcp/                    # MCP 服务主机、面板工具、调用日志
-│       ├── ViewModels/             # 四区/梯形图/面板/RTU/通讯日志/MCP 等 VM
+│       ├── ViewModels/             # 四区/梯形图/面板/各通讯通道/通讯日志/MCP 等 VM
 │       ├── Views/                  # 对应页面与对话框
 │       ├── Behaviors/              # 表格编辑态跟踪、梯级拖拽排序、元件拖拽移动
 │       ├── SettingsStore.cs        # settings.json 读写 + 设置导入/导出 zip
@@ -151,7 +169,10 @@ PLCSimulator.slnx
 │       └── Themes/                 # 主题样式
 ├── tests/
 │   └── PLCSimulator.Core.Tests/    # xUnit 单元测试（含 socket 级 TCP 集成测试）
-├── McpChatDemo/                    # 独立控制台 Demo：MCP 客户端 + OpenAI 兼容大模型
+├── McpChatDemo/                    # 控制台 Demo：MCP 客户端 + OpenAI 兼容大模型
+├── OpcUaDemo/                      # 控制台 Demo：OPC UA 客户端（浏览/监视/读写/check）
+├── EtherNetIPDemo/                 # 控制台 Demo：EtherNet/IP 显式消息客户端（读写/发现/check）
+├── MqttDemo/                       # 控制台 Demo：MQTT 订阅/读写/独立内置 broker（check）
 ├── VersionHistory.md               # 版本记录
 └── docs/
     ├── PLC仿真器设计方案.md         # 完整设计方案（v1.7）
@@ -165,6 +186,9 @@ PLCSimulator.slnx
 | 运行时 | .NET 8 (LTS) + WPF |
 | MVVM | CommunityToolkit.Mvvm |
 | Modbus 协议栈 | 自研（TCP/RTU，约 500 行，无外部依赖） |
+| MQTT 客户端 | MQTTnet 4.x |
+| OPC UA 服务器 | OPCFoundation.NetStandard.Opc.Ua.Server 1.5.x |
+| EtherNet/IP | 自研（封装层 + CIP 显式消息子集，无外部依赖） |
 | MCP | ModelContextProtocol.AspNetCore |
 | 序列化 | System.Text.Json（快照/配置）+ XML（梯形图） |
 | 串口 | System.IO.Ports |
@@ -178,11 +202,11 @@ PLCSimulator.slnx
   - **计时器** → 运算线圈 `add` × 扫描周期：梯级导通期间按 50ms 间隔累加，比较触点换算出经过时间（如 +20 计满即 1s；累加值同上）
   - **数据传送** → 赋值线圈（`dest = 操作数`）：寄存器间直接复制值
 - 不做被控对象（电机、阀门等）物理过程仿真；但可用**输入寄存器 `3x` 模拟传感器模拟量输入、保持寄存器 `4x` 模拟设定值/模拟量输出**（见上文"模拟量仿真"）
-- 不支持 S7 / OPC UA（通信层按模块预留扩展空间）
+- 不支持 S7（Modbus / MQTT / OPC UA / EtherNet/IP 已按通道模块化架构接入，其余协议按设计方案 §4.4 接入清单扩展）
 
 ## 📖 文档
 
-详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.7，对应实现 v1.0.3）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
+详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.10，对应实现 v1.0.3，多协议通道、通讯方式五选一、端口说明与前缀别名等变更未发布）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
 
 ## 📄 许可证
 

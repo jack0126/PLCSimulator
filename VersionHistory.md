@@ -1,5 +1,72 @@
 # PLCSimulator 版本记录
 
+## 未发布
+
+### ✨ 新功能
+
+**通讯通道模块化与三个新协议通道（MQTT / OPC UA / EtherNet/IP）**
+
+- 通道化两层契约：Core 层 `Communication/ICommChannel`（生命周期）+ App 层 `ICommChannelViewModel`（编排），Modbus TCP/RTU 重构入列；主 VM 统一启停编排（单通道失败仅提示、不阻断其余通道）、状态栏按通道汇总、设置按通道分节持久化；新增通讯方式按五步清单接入（Core 实现 → 通道 VM → 配置节 → 配置页卡片 → Channels 列表），无需改动编排代码
+- **MQTT 通道**：作为客户端连接 broker（MQTTnet）：周期发布面板点位遥测 JSON（四区数组，QoS1）到 `{prefix}/telemetry`，订阅 `{prefix}/write/{y|hr}` 写入指令（单值/批量，非法载荷计入写入错误数不抛异常）；首次连接 5s 超时快速失败，运行后断线 3s 间隔后台自动重连并重新订阅；报文以 `MQTT RX/TX {topic} {JSON}` 文本条目写入通讯日志
+- **OPC UA 服务器**：`opc.tcp`（默认端口 4840，仅本机开关），匿名 + SecurityPolicy None，首次启动自动自签 RSA2048 应用证书引导；固定地址空间 `PLCSimulator/{区名}`，点位节点 NodeId 为两位补零面板记法（如 `X00`/`Y03`/`HR12`，与面板显示一致），Boolean/UInt16，Y/HR 可写、X/IR 只读；数据区外部变更由后台 100ms 循环同步节点并推送订阅，写入与同步在节点管理器锁内串行
+- **EtherNet/IP 适配器**：自研显式消息子集（无新依赖）：TCP:44818 CIP Symbol 类符号寻址读写（符号名 = 端口名 + 0 基下标，如 `X0`/`HR12`，大小写不敏感）+ UDP ListIdentity 广播发现 + Identity 对象属性读；不做 ForwardOpen/隐式 I/O；报文以 `EIP RX/TX {服务} {符号} {状态}` 文本条目写入通讯日志
+- 三通道对外命名跟随**端口名启动快照**（MQTT 区键名/write topic 段小写、OPC UA 文件夹与 NodeId 前缀、EtherNet/IP 符号名），自定义前缀后需重启通道生效，且三通道不支持规范名兜底
+- 配置页为三通道各增设置卡片（MQTT：broker 地址/端口/客户端 ID/topic 前缀/发布间隔/用户名密码；OPC UA 与 EtherNet/IP：端口/仅本机）；连接类参数任一通道运行中置灰；端口脏值按各通道自己的标准端口回退（Modbus TCP→502、OPC UA→4840、EtherNet/IP→44818）
+
+**配置页通讯方式改为下拉五选一互斥**
+
+- Modbus-TCP / Modbus-RTU / MQTT / OPC-UA / EtherNet-IP 五选一：`CommMode` 下拉统一派生各通道 `Enabled`，仅显示并开启所选协议的设置卡片，其余协议参数保留、卡片隐藏；删除五协议独立启用勾选框
+- 下拉运行中锁定；载入时按存档各通道启用标记回推下拉（按 TCP→RTU→MQTT→OPC-UA→EtherNet-IP 优先序，全禁用回退 TCP 并提示）；持久化沿用各通道 `Enabled` 字段，`settings.json` 结构不变
+
+**MQTT 内置 broker**
+
+- MQTT 通道可选启用内嵌 MQTTnet 服务端（免装外部 broker）：启用后启动先拉起监听（默认端口 1883，可仅本机），通道固定连 `127.0.0.1`，不覆写外部 broker 地址/端口配置（原值保留，勾选期间输入禁用）
+- 配置用户名非空时 broker 端同步校验接入凭据（BadUserNameOrPassword 拒绝，局域网放开也不裸奔）；启动失败统一回收监听不留孤儿
+- 内置 broker 三字段（启用/监听端口/仅本机）随 `settings.json` 的 `Mqtt` 节持久化
+
+**面板点位名称（区前缀）自定义**
+
+- 配置页「面板点位」新增四个区前缀输入框（默认 X / Y / IR / HR），支持自定义为 1~4 位大写字母（如 X→I、Y→O、IR→AVI、HR→AVO，键入/粘贴/拖放小写自动转大写），四区互不重复且不得占用他区默认名（保留名）；输入框失焦后一次性生效（键入中间态不触发全局改名），非法终值提示并还原
+- **内部记法恒以规范名 X/Y/IR/HR 为准，自定义名是展示别名**（Core `Notation` 单一事实源）：面板页点位标签与端子文字、梯形图地址显示/建议候选/校验提示、MCP 点位记法与说明页文案全部取当前端口名展示；地址解析恒接受规范名，自定义名作为等价别名（同名冲突自定义名优先、长前缀优先命中，如自定义 `I` 与规范 `IR` 并存时 `IR00` 仍解析为输入寄存器）
+- 梯形图文件恒以规范名（如 `X00`、`HR12`）持久化，载入后按当前端口名展示，改名不影响已保存文件
+- 前缀随 `settings.json` 的 `Panel` 节持久化（新增 `InputPrefix`/`OutputPrefix`/`IrPrefix`/`HrPrefix` 字段，旧配置缺省自动取默认，向后兼容）；MCP 工具的区前缀展示与地址解析随点位配置快照在同一次 UI 线程调度内读取，与数量/端口说明同源
+
+**面板端口说明（原「别名」体系改造）**
+
+- 面板点位支持端口说明：X/Y 双击说明框弹出端口编辑对话框（通断值与说明一并编辑，说明框本体只读、悬停提示可编辑），IR/HR 经双击编辑对话框随数值一并修改，寄存器行 ToolTip 同步展示
+- IR/HR 行双击热区从整行收窄至数值显示框，悬停边框高亮提示可编辑
+- 编辑对话框端口说明输入框为空时显示灰色占位提示「添加端口说明...」，输入后自动隐藏；服务运行中锁定态不显示
+- 端口说明随 `settings.json` 的 `Panel` 节持久化（新增 `IrLabels`/`HrLabels` 字段，旧配置缺项自动按空处理，向后兼容）
+- MCP `list_panel_points` 与 read/write 结果输出带端口说明的显示名（如 `Y00(照明灯开关)`）
+
+**协议演示客户端**
+
+- 解决方案新增四个控制台演示项目：`McpChatDemo`（大模型 → MCP 工具 → PLC 点位链路演示，本次挂入 slnx）、`OpcUaDemo`（浏览/监视/单点读写，经 AccessLevel 判可写不硬编码区名）、`EtherNetIPDemo`（显式消息读写/ListIdentity 发现/监视，端口名读 settings.json 按面板补零记法）、`MqttDemo`（遥测订阅/读写/独立拉起内置 broker）；均带 `check` 子命令全自动验证
+
+### 🔧 改进
+
+- MCP 地址解析收窄：X/Y 读写地址仅接受面板记法，移除按别名匹配点位的逻辑，端口说明仅用于识别端口用途、不能作为地址；工具描述精简为面向调用方的最短说明
+- 任一服务运行中锁定端口说明编辑（X/Y 说明框转只读、对话框输入框禁用，禁用态下 ToolTip 仍可见）
+- 端口说明空白规范化统一：对话框返回值、采集落盘与配置回填均去首尾空白
+- `FieldBox` 下划线输入框样式从面板局部资源上移至全局主题（Controls.xaml）
+- 面板 X/Y 地址列改 SharedSizeGroup 自适应取齐，区前缀改名后不留死宽也不裁字
+- 编辑弹窗类名按双模式语义重命名：`RegisterEditWindow`/`RegisterEditViewModel` → `PointEditWindow`/`PointEditViewModel`；`IDialogService.ShowRegisterEdit` 并入 `ShowPointEdit`，与既有 X/Y 方法构成 ushort/bool 参数重载（纯重命名，无行为变化）
+
+### 🐛 修复
+
+- 梯形图占位输出（空线圈 `CoilKind.None`）不再误锁输出点位
+- IR/HR 寄存器编辑弹窗写回前补齐与 X/Y 路径对称的复查：服务运行中（说明锁定）忽略端口说明修改、地址被梯形图驱动时忽略数值写入，均给出提示，消除弹窗停留期间启动服务/引擎导致的绕过锁定落盘窗口
+- OPC UA 通道后台同步循环取消令牌改链接 `StartAsync` 外部 ct（与 `ICommChannel` 契约及 MQTT/EtherNet-IP/TCP 实现一致），调用方取消即终止循环
+- EtherNet/IP Identity 属性 4（Revision）改按 CIP STRING 编码（uint16 长度 + 字符补齐，GetAttributesAll 与 GetAttributeSingle 两处一致；ListIdentity 应答的裸 2 字节编码保持不变）
+- McpChatDemo 连接失败转为提示文本，不再抛未处理异常
+
+### ⚠️ 升级注意事项
+
+- MCP 调用方不能再以 X/Y 别名作为读写地址，需改用面板记法（可先调 `list_panel_points` 将业务意图映射到地址）；规范名 X/Y/IR/HR 恒可解析，自定义前缀只是等价别名
+- OPC UA 点位 NodeId 改为两位补零格式（如 `X00`），旧不补零 NodeId（如 `X0`）寻址返回 BadNodeIdUnknown，按旧约定接入的客户端需迁移
+- 区前缀自定义后，MQTT / OPC UA / EtherNet-IP 三通道对外命名（topic 区键名、NodeId 前缀、符号名）切换为新端口名且不支持规范名兜底，需重启通道生效
+- 通讯方式改为五选一互斥：同一时刻仅运行一种对外协议；升级前启用了多协议的历史配置按优先序回推为单一通讯方式
+
 ## v1.0.3（2026-12-23）
 
 ### ✨ 新功能

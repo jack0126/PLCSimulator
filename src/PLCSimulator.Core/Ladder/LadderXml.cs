@@ -89,7 +89,8 @@ public sealed class LadderCoilDto
 }
 
 /// <summary>
-/// 梯形图 XML 存取：地址用 X00 / Y00 / IR00 / HR00 面板记法，
+/// 梯形图 XML 存取：保存恒用规范记法 X00 / Y00 / IR00 / HR00（不随面板端口名自定义变化），
+/// 载入后按 <see cref="Notation"/> 当前端口名展示使用（规范名亦恒可解析），
 /// 校验错误以文本返回调用方，不抛异常。根元素 <LadderProgram>（单集合文件）。
 /// </summary>
 public static class LadderXml
@@ -586,23 +587,28 @@ public static class LadderXml
         return (errors.Count == 0 ? rung : null, errors);
     }
 
-    /// <summary>解析梯形图地址文本（X/Y/IR/HR 面板记法），区隔校验由 TryValidate* 完成。</summary>
+    /// <summary>解析梯形图地址文本（面板记法：规范名 X/Y/IR/HR 恒可用，自定义端口名等价），
+    /// 区隔校验由 TryValidate* 完成。</summary>
     public static bool TryParseTarget(string? text, out TargetRef target)
         => TargetRef.TryParse(text, out target);
 
-    /// <summary>位地址显示格式：离散输入 → X00，线圈 → Y05。</summary>
+    /// <summary>按规范记法（恒为 X/Y/IR/HR 前缀）格式化地址，XML 写盘专用：
+    /// 面板记法前缀改名不影响已保存梯形图的可解析性。</summary>
+    public static string FormatCanonicalAddress(TargetRef target) => $"{Notation.CanonicalFor(target.Area)}{target.Address:D2}";
+
+    /// <summary>位地址显示格式（前缀跟随 Notation 当前配置）。</summary>
     public static string FormatBitAddress(TargetRef target) => target.Area switch
     {
-        DataArea.DiscreteInput => $"X{target.Address:D2}",
-        DataArea.Coil => $"Y{target.Address:D2}",
+        DataArea.DiscreteInput => $"{Notation.Input}{target.Address:D2}",
+        DataArea.Coil => $"{Notation.Output}{target.Address:D2}",
         _ => target.ToString(),
     };
 
-    /// <summary>寄存器地址显示格式：输入寄存器 → IR100，保持寄存器 → HR00。</summary>
+    /// <summary>寄存器地址显示格式：输入寄存器 → IR100，保持寄存器 → HR00（前缀跟随 <see cref="Notation"/>）。</summary>
     public static string FormatWordAddress(TargetRef target) => target.Area switch
     {
-        DataArea.InputRegister => $"IR{target.Address:D2}",
-        DataArea.HoldingRegister => $"HR{target.Address:D2}",
+        DataArea.InputRegister => $"{Notation.InputRegister}{target.Address:D2}",
+        DataArea.HoldingRegister => $"{Notation.HoldingRegister}{target.Address:D2}",
         _ => target.ToString(),
     };
 
@@ -677,17 +683,17 @@ public static class LadderXml
             }
             if (variable.IsWordArea != needWord)
             {
-                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? $"寄存器区（{Notation.InputRegister}/{Notation.HoldingRegister}）" : $"位区（{Notation.Input}/{Notation.Output}）")}";
                 return false;
             }
             if (!needWord && bitMustBeCoil && variable.Area != LadderVarArea.Y)
             {
-                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（Y）";
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（{Notation.Output}）";
                 return false;
             }
             if (needWord && wordMustBeHr && variable.Area != LadderVarArea.HR)
             {
-                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（HR）";
+                error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（{Notation.HoldingRegister}）";
                 return false;
             }
             variableName = name[1..];
@@ -702,7 +708,7 @@ public static class LadderXml
             }
             if (wordMustBeHr && target.Area != DataArea.HoldingRegister)
             {
-                error = $"赋值/运算线圈目标只能写入保持寄存器区（HR00 格式），当前 {text}";
+                error = $"赋值/运算线圈目标只能写入保持寄存器区（{Notation.HoldingRegister}00 格式），当前 {text}";
                 return false;
             }
             error = "";
@@ -714,25 +720,25 @@ public static class LadderXml
         }
         if (bitMustBeCoil && target.Area != DataArea.Coil)
         {
-            error = $"线圈/置位/复位输出只能写入线圈区（Y00 格式），当前 {text}";
+            error = $"线圈/置位/复位输出只能写入线圈区（{Notation.Output}00 格式），当前 {text}";
             return false;
         }
         error = "";
         return true;
     }
 
-    /// <summary>校验寄存器区地址引用（IR00 / HR00，且不超过 Modbus 地址空间）；文案保持元件中性，
+    /// <summary>校验寄存器区地址引用（IR00 / HR00 记法，且不超过 Modbus 地址空间）；文案保持元件中性，
     /// 调用方（比较触点/线圈目标/线圈操作数）负责拼接上下文前缀。</summary>
     public static bool TryValidateWordTarget(string? text, out TargetRef target, out string error)
     {
         if (!TargetRef.TryParse(text, out target))
         {
-            error = $"寄存器地址无效：\"{text}\"（应为 IR00 / HR00 格式）";
+            error = $"寄存器地址无效：\"{text}\"（应为 {Notation.InputRegister}00 / {Notation.HoldingRegister}00 格式）";
             return false;
         }
         if (target.IsBitArea)
         {
-            error = $"目标/操作数必须是寄存器区（IR/HR），当前 {text}";
+            error = $"目标/操作数必须是寄存器区（{Notation.InputRegister}/{Notation.HoldingRegister}），当前 {text}";
             return false;
         }
         if (target.Address > 65535)
@@ -744,17 +750,17 @@ public static class LadderXml
         return true;
     }
 
-    /// <summary>校验位区地址引用（X00 / Y00 格式，且不超过 Modbus 地址空间）。</summary>
+    /// <summary>校验位区地址引用（X00 / Y00 记法，且不超过 Modbus 地址空间）。</summary>
     public static bool TryValidateBitTarget(string? text, out TargetRef target, out string error)
     {
         if (!TryParseTarget(text, out target))
         {
-            error = $"地址无效：\"{text}\"（应为 X00 / Y00 格式）";
+            error = $"地址无效：\"{text}\"（应为 {Notation.Input}00 / {Notation.Output}00 格式）";
             return false;
         }
         if (!target.IsBitArea)
         {
-            error = $"地址 {text} 不是位区（梯形图仅支持 X 输入 / Y 输出）";
+            error = $"地址 {text} 不是位区（梯形图仅支持 {Notation.Input} 输入 / {Notation.Output} 输出）";
             return false;
         }
         if (target.Address > 65535)
@@ -766,7 +772,8 @@ public static class LadderXml
         return true;
     }
 
-    /// <summary>模型 → DTO：空槽不序列化（引擎中空槽直通，载入后触点按序紧凑排列，电路逻辑不变），地址统一格式化为面板记法；$变量引用原样写 Target/Operand。</summary>
+    /// <summary>模型 → DTO：空槽不序列化（引擎中空槽直通，载入后触点按序紧凑排列，电路逻辑不变），地址统一格式化为规范记法
+    /// （X/Y/IR/HR，不随面板记法前缀改名变化）；$变量引用原样写 Target/Operand。</summary>
     public static LadderProgramDto ToDto(LadderProgram program)
     {
         var dto = new LadderProgramDto { Name = program.Name };
@@ -775,7 +782,7 @@ public static class LadderXml
             dto.Variables.Add(new LadderVariableDto
             {
                 Name = variable.Name,
-                Area = LadderVariable.AreaText(variable.Area),
+                Area = LadderVariable.CanonicalAreaText(variable.Area),
                 Description = string.IsNullOrEmpty(variable.Description) ? null : variable.Description,
             });
         }
@@ -811,7 +818,7 @@ public static class LadderXml
                     ContactKind.Cmp => new LadderContactDto
                     {
                         Type = LadderKinds.Cmp,
-                        Target = c.Variable is { } cmpVar ? LadderVariableName.ToRef(cmpVar) : FormatWordAddress(c.Target!.Value),
+                        Target = c.Variable is { } cmpVar ? LadderVariableName.ToRef(cmpVar) : FormatCanonicalAddress(c.Target!.Value),
                         Op = OpToText(c.Op),
                         Value = c.CompareValue,
                     },
@@ -819,7 +826,7 @@ public static class LadderXml
                     _ => new LadderContactDto
                     {
                         Type = LadderKinds.ContactText(c.Kind),
-                        Target = c.Variable is { } bitVar ? LadderVariableName.ToRef(bitVar) : (c.Target is { } t ? FormatBitAddress(t) : ""),
+                        Target = c.Variable is { } bitVar ? LadderVariableName.ToRef(bitVar) : (c.Target is { } t ? FormatCanonicalAddress(t) : ""),
                     },
                 });
             }
@@ -830,7 +837,7 @@ public static class LadderXml
                     Type = LadderKinds.CoilText(output.Kind),
                     Target = output.Variable is { } destVar
                         ? LadderVariableName.ToRef(destVar)
-                        : output.Kind.IsWordOp() ? FormatWordAddress(output.Target) : FormatBitAddress(output.Target),
+                        : FormatCanonicalAddress(output.Target),
                 };
                 if (output.Kind.IsWordOp())
                 {
@@ -840,7 +847,7 @@ public static class LadderXml
                     }
                     else if (output.RegisterOperand is { } reg)
                     {
-                        coilDto.Operand = FormatWordAddress(reg);
+                        coilDto.Operand = FormatCanonicalAddress(reg);
                     }
                     else
                     {

@@ -11,7 +11,7 @@ namespace PLCSimulator.App.Behaviors;
 /// </summary>
 public static class DoubleClickBehavior
 {
-    /// <summary>双击（左键）时要执行的命令，参数为 null。</summary>
+    /// <summary>双击（左键）时要执行的命令，未设置 CommandParameter 时参数为 null。</summary>
     public static readonly DependencyProperty CommandProperty =
         DependencyProperty.RegisterAttached(
             "Command", typeof(ICommand), typeof(DoubleClickBehavior),
@@ -19,6 +19,15 @@ public static class DoubleClickBehavior
 
     public static ICommand? GetCommand(DependencyObject obj) => (ICommand?)obj.GetValue(CommandProperty);
     public static void SetCommand(DependencyObject obj, ICommand? value) => obj.SetValue(CommandProperty, value);
+
+    /// <summary>执行命令时传入的参数（如列表项模板内的当前数据项）。</summary>
+    public static readonly DependencyProperty CommandParameterProperty =
+        DependencyProperty.RegisterAttached(
+            "CommandParameter", typeof(object), typeof(DoubleClickBehavior),
+            new PropertyMetadata(null));
+
+    public static object? GetCommandParameter(DependencyObject obj) => obj.GetValue(CommandParameterProperty);
+    public static void SetCommandParameter(DependencyObject obj, object? value) => obj.SetValue(CommandParameterProperty, value);
 
     private static void OnCommandChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
@@ -42,9 +51,14 @@ public static class DoubleClickBehavior
         {
             return;
         }
-        if (GetCommand((DependencyObject)sender) is { } command && command.CanExecute(null))
+        if (sender is not DependencyObject element)
         {
-            command.Execute(null);
+            return;
+        }
+        object? parameter = GetCommandParameter(element);
+        if (GetCommand(element) is { } command && command.CanExecute(parameter))
+        {
+            command.Execute(parameter);
             e.Handled = true;
         }
     }

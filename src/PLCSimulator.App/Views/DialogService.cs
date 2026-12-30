@@ -45,10 +45,17 @@ public sealed class DialogService(Window owner) : IDialogService
         return dialog.ShowDialog() == true ? dialog.Result : null;
     }
 
-    public ushort? ShowRegisterEdit(string tag, ushort currentValue)
+    public (ushort Value, string Label)? ShowPointEdit(string tag, ushort currentValue, string currentLabel, bool canEditLabel)
     {
-        var dialog = new RegisterEditWindow(tag, currentValue) { Owner = owner };
-        return dialog.ShowDialog() == true ? dialog.Value : null;
+        var dialog = new PointEditWindow(tag, currentValue, currentLabel, canEditLabel) { Owner = owner };
+        return dialog.ShowDialog() == true ? (dialog.Value, dialog.Label) : null;
+    }
+
+    public (bool Value, string Label)? ShowPointEdit(string tag, bool currentValue, string currentLabel, bool canEditLabel)
+    {
+        // 复用点位编辑窗口（X/Y 点位模式：数值区替换为单比特通断切换）
+        var dialog = new PointEditWindow(tag, currentValue, currentLabel, canEditLabel) { Owner = owner };
+        return dialog.ShowDialog() == true ? (dialog.BitValue, dialog.Label) : null;
     }
 
     public void ShowSettings(MainWindowViewModel viewModel)

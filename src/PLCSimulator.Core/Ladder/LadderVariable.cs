@@ -42,24 +42,34 @@ public sealed class LadderVariable
     /// <summary>是否寄存器区（IR/HR）；否则为位区（X/Y）。</summary>
     public bool IsWordArea => Area is LadderVarArea.IR or LadderVarArea.HR;
 
-    /// <summary>类型显示文本（X / Y / IR / HR）。</summary>
+    /// <summary>类型显示文本（取 <see cref="Notation"/> 当前配置的区前缀）。</summary>
     public static string AreaText(LadderVarArea area) => area switch
     {
-        LadderVarArea.X => "X",
-        LadderVarArea.Y => "Y",
-        LadderVarArea.IR => "IR",
-        _ => "HR",
+        LadderVarArea.X => Notation.Input,
+        LadderVarArea.Y => Notation.Output,
+        LadderVarArea.IR => Notation.InputRegister,
+        _ => Notation.HoldingRegister,
     };
 
-    /// <summary>解析类型文本（X/Y/IR/HR，大小写不敏感）；失败返回 false。</summary>
+    /// <summary>类型持久化文本（恒为规范名 X / Y / IR / HR，XML 写盘专用，不随面板记法改名变化）。</summary>
+    public static string CanonicalAreaText(LadderVarArea area) => area switch
+    {
+        LadderVarArea.X => Notation.CanonicalInput,
+        LadderVarArea.Y => Notation.CanonicalOutput,
+        LadderVarArea.IR => Notation.CanonicalInputRegister,
+        _ => Notation.CanonicalHoldingRegister,
+    };
+
+    /// <summary>解析类型文本（梯形图文件恒以规范名 X / Y / IR / HR 持久化，此处仅接受规范名，
+    /// 大小写不敏感；载入后显示经 <see cref="AreaText"/> 转换为当前自定义前缀）；失败返回 false。</summary>
     public static bool TryParseArea(string? text, out LadderVarArea area)
     {
         area = text?.Trim().ToUpperInvariant() switch
         {
-            "X" => LadderVarArea.X,
-            "Y" => LadderVarArea.Y,
-            "IR" => LadderVarArea.IR,
-            "HR" => LadderVarArea.HR,
+            Notation.CanonicalInput => LadderVarArea.X,
+            Notation.CanonicalOutput => LadderVarArea.Y,
+            Notation.CanonicalInputRegister => LadderVarArea.IR,
+            Notation.CanonicalHoldingRegister => LadderVarArea.HR,
             _ => (LadderVarArea)(-1),
         };
         return (int)area != -1;
@@ -75,9 +85,6 @@ public static class LadderVariableName
 
     /// <summary>变量保留段结束地址（含）。</summary>
     public const int SegmentEnd = 0xFFFF;
-
-    /// <summary>每个区可容纳的变量数量（0xF000~0xFFFF 共 4096 个地址）。</summary>
-    public const int SegmentSize = SegmentEnd - BaseAddress + 1;
 
     /// <summary>校验引用名：必须以 $ 开头、$ 后为合法变量名（字母开头，仅字母与数字，区分大小写）；成功返回 $名。</summary>
     public static bool TryNormalize(string? text, out string name)

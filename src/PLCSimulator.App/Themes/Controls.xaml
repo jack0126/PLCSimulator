@@ -186,6 +186,18 @@
     </Style>
 
     <!-- ============ 输入框 ============ -->
+    <!-- 下划线式字段输入框（透明背景、仅底边线）：面板 X/Y 与 IR/HR 端口说明编辑、寄存器弹窗端口说明框等统一使用 -->
+    <Style x:Key="FieldBox" TargetType="TextBox">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldUnderline}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
     <Style TargetType="TextBox">
         <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>

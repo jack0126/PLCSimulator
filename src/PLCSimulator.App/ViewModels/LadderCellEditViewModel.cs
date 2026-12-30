@@ -233,16 +233,20 @@ public partial class LadderCellEditViewModel : ObservableObject
     /// <summary>是否为边沿触点（上升沿/下降沿，地址可留空检测能流边沿）。</summary>
     private bool IsEdgeKind => SelectedKind is LadderKinds.Re or LadderKinds.Fe;
 
-    /// <summary>比较元件操作数是寄存器区，地址提示语不同；位线圈输出只允许 Y 区、寄存器操作线圈输出只允许 HR 区；地址栏均支持 $变量名 引用集合变量。</summary>
+    /// <summary>比较元件操作数是寄存器区，地址提示语不同；位线圈输出只允许线圈区、寄存器操作线圈输出只允许保持寄存器区；
+    /// 地址栏均支持 $变量名 引用集合变量；区前缀跟随 <see cref="Notation"/> 当前配置。</summary>
     public string TargetLabelText => IsCmpKind
-        ? "操作数地址（IR00 / HR00 或 $变量名）"
+        ? $"操作数地址（{Notation.InputRegister}00 / {Notation.HoldingRegister}00 或 $变量名）"
         : IsArithKind
-            ? "输出地址（仅 HR00 或 HR 类型 $变量名）"
+            ? $"输出地址（仅 {Notation.HoldingRegister}00 或 {Notation.HoldingRegister} 类型 $变量名）"
             : IsOutput
-                ? "输出地址（仅 Y00 或 Y 类型 $变量名）"
+                ? $"输出地址（仅 {Notation.Output}00 或 {Notation.Output} 类型 $变量名）"
                 : IsEdgeKind
-                    ? "地址（X00 / Y00 或 $变量名，可留空）"
-                    : "地址（X00 / Y00 或 $变量名）";
+                    ? $"地址（{Notation.Input}00 / {Notation.Output}00 或 $变量名，可留空）"
+                    : $"地址（{Notation.Input}00 / {Notation.Output}00 或 $变量名）";
+
+    /// <summary>操作数寄存器字段提示语（区前缀跟随 <see cref="Notation"/> 当前配置）。</summary>
+    public string OperandLabelText => $"操作数寄存器（可选，{Notation.InputRegister}00 / {Notation.HoldingRegister}00；留空用常量）";
 
     /// <summary>地址字段下方提示：仅边沿触点说明能流边沿用法；其余类型无提示。</summary>
     public string AddressTipText => IsEdgeKind

@@ -111,6 +111,23 @@ public partial class LadderViewModel : ObservableObject
                 Rungs[rungIndex].RaiseEnabledChanged();
             }
         };
+        // 面板记法前缀改名后重建梯级表格与变量区，刷新地址显示文案；
+        // 重建前记录选中标识、重建后恢复，避免刷新丢失选中态（集合切换仍走原首行选中行为）
+        Notation.Changed += () =>
+        {
+            int rungIndex = SelectedRung is null ? -1 : Rungs.IndexOf(SelectedRung);
+            LadderVariable? selectedVariable = SelectedVariable?.Model;
+            RebuildRungs();
+            RebuildVariables();
+            if (rungIndex >= 0 && rungIndex < Rungs.Count)
+            {
+                SelectedRung = Rungs[rungIndex];
+            }
+            if (selectedVariable is { } model)
+            {
+                SelectedVariable = Variables.FirstOrDefault(v => v.Model == model);
+            }
+        };
     }
 
     partial void OnSelectedCollectionChanged(LadderCollectionViewModel? value)

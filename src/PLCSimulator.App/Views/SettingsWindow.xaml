@@ -45,8 +45,46 @@
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style x:Key="FieldControl" TargetType="Control">
-            <Setter Property="Margin" Value="0,0,0,0"/>
+        <!-- 通讯协议卡片可见性：仅通讯方式下拉选中时显示（未选中即整卡隐藏，参数仍保留） -->
+        <Style x:Key="CommCardTcp" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CommMode}" Value="ModbusTcp">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CommCardRtu" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CommMode}" Value="ModbusRtu">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CommCardMqtt" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CommMode}" Value="Mqtt">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CommCardOpcUa" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CommMode}" Value="OpcUa">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="CommCardEnip" TargetType="Border" BasedOn="{StaticResource Card}">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding CommMode}" Value="EtherNetIp">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
         </Style>
     </Window.Resources>
 
@@ -65,51 +103,137 @@
                         <TextBlock Style="{StaticResource CardTitle}" Text="面板点位"/>
                     </DockPanel>
                     <Border Style="{StaticResource CardDivider}"/>
+                    <!-- 每区一行：色点+区名 | 点数 | 前缀 | 记法预览；色点与面板页端子配色呼应 -->
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="76"/>
+                            <ColumnDefinition Width="92"/>
                             <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="28"/>
-                            <ColumnDefinition Width="76"/>
+                            <ColumnDefinition Width="16"/>
                             <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="56"/>
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="20"/>
+                            <RowDefinition Height="8"/>
                             <RowDefinition Height="30"/>
-                            <RowDefinition Height="12"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="10"/>
                             <RowDefinition Height="30"/>
                         </Grid.RowDefinitions>
-                        <TextBlock Style="{StaticResource FieldLabel}" Text="输入点数"/>
-                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="修改后自动生效（1~256）"/>
-                        <TextBlock Grid.Column="3" Style="{StaticResource FieldLabel}" Text="输出点数"/>
-                        <TextBox Grid.Column="4" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="修改后自动生效（1~256）"/>
-                        <TextBlock Grid.Row="2" Style="{StaticResource FieldLabel}" Text="输入寄存器"/>
+                        <!-- 列头 -->
+                        <TextBlock Grid.Column="1" Text="点位数" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <TextBlock Grid.Column="3" Text="名称前缀" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <TextBlock Grid.Column="5" Text="记法" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <!-- 离散输入 X -->
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="0,0,8,0"/>
+                            <TextBlock Text="离散输入" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
                         <TextBox Grid.Row="2" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="离散输入点位数（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="2" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.InputPrefixText}"
+                                 TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 X 仍可直接使用"/>
+                        <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Accent}"><Run Text="{Binding Panel.InputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 线圈 Y -->
+                        <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Orange}" Margin="0,0,8,0"/>
+                            <TextBlock Text="线圈输出" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="4" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="线圈点位数（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="4" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.OutputPrefixText}"
+                                 TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 Y 仍可直接使用"/>
+                        <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Orange}"><Run Text="{Binding Panel.OutputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 输入寄存器 IR -->
+                        <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Purple}" Margin="0,0,8,0"/>
+                            <TextBlock Text="输入寄存器" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="6" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
                                  Text="{Binding Panel.IrCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="面板中央显示点数（1~256）"/>
-                        <TextBlock Grid.Row="2" Grid.Column="3" Style="{StaticResource FieldLabel}" Text="保持寄存器"/>
-                        <TextBox Grid.Row="2" Grid.Column="4" Height="30" Padding="8,0"
+                                 TextAlignment="Center" ToolTip="输入寄存器数量（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="6" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.IrPrefixText}"
+                                 TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 IR 仍可直接使用"/>
+                        <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Purple}"><Run Text="{Binding Panel.IrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 保持寄存器 HR -->
+                        <StackPanel Grid.Row="8" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Ok}" Margin="0,0,8,0"/>
+                            <TextBlock Text="保持寄存器" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="8" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
                                  Text="{Binding Panel.HrCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="面板中央显示点数（1~256）"/>
+                                 TextAlignment="Center" ToolTip="保持寄存器数量（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="8" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.HrPrefixText}"
+                                 TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 HR 仍可直接使用"/>
+                        <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Ok}"><Run Text="{Binding Panel.HrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                     </Grid>
-                    <TextBlock Text="修改后自动生效，面板页点位随之增减" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"/>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"
+                               Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名仍可用），面板、梯形图、MCP 点位记法即时更新，MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效"/>
                 </StackPanel>
             </Border>
-            <!-- Modbus-TCP 服务 -->
+            <!-- 通讯方式（五选一） -->
             <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="通讯方式"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="对外协议"/>
+                        <ComboBox Grid.Column="1" Height="30" VerticalContentAlignment="Center"
+                                  ItemsSource="{Binding CommModeOptions}"
+                                  SelectedValuePath="Mode"
+                                  SelectedValue="{Binding CommMode}"
+                                  IsEnabled="{Binding CanEditConnectionSettings}"
+                                  ToolTipService.ShowOnDisabled="True" ToolTip="服务停止后可修改">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Label}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                               Text="Modbus-TCP、Modbus-RTU、MQTT、OPC-UA、EtherNet-IP 五选一：仅显示并开启所选协议的设置（其余协议参数保留、卡片隐藏），Modbus 网口与串口为互斥的两种独立协议"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Modbus-TCP 服务（仅通讯方式选中 Modbus-TCP 时显示） -->
+            <Border Style="{StaticResource CommCardTcp}">
                 <StackPanel>
                     <DockPanel Style="{StaticResource CardHead}">
                         <Border Style="{StaticResource CardAccent}"/>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Modbus-TCP 服务"/>
                     </DockPanel>
                     <Border Style="{StaticResource CardDivider}"/>
+                    <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
                     <Grid Style="{StaticResource FieldRow}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="110"/>
@@ -120,28 +244,25 @@
                                  views:NumericTextInputFilter.Mode="Digits"
                                  IsEnabled="{Binding CanEditConnectionSettings}"
                                  ToolTipService.ShowOnDisabled="True" ToolTip="启动时读取，服务停止后可修改"
-                                 Text="{Binding PortText, UpdateSourceTrigger=PropertyChanged}"/>
+                                 Text="{Binding Tcp.PortText, UpdateSourceTrigger=PropertyChanged}"/>
                     </Grid>
-                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding ListenLocalOnly}"
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Tcp.ListenLocalOnly}"
                               IsEnabled="{Binding CanEditConnectionSettings}"
                               ToolTipService.ShowOnDisabled="True" ToolTip="启动时读取，服务停止后可修改"
                               Margin="0,12,0,0"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Modbus-RTU 串口设置 -->
-            <Border Style="{StaticResource Card}">
+            <!-- Modbus-RTU 串口设置（仅通讯方式选中 Modbus-RTU 时显示） -->
+            <Border Style="{StaticResource CommCardRtu}">
                 <StackPanel>
                     <DockPanel Style="{StaticResource CardHead}">
                         <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Orange}"/>
                         <TextBlock Style="{StaticResource CardTitle}" Text="Modbus-RTU 串口设置"/>
                     </DockPanel>
                     <Border Style="{StaticResource CardDivider}"/>
-                    <CheckBox Content="启用 RTU（随“启动 / 停止”同步开关串口服务）" IsChecked="{Binding Rtu.Enabled}"
-                              IsEnabled="{Binding CanEditConnectionSettings}" ToolTipService.ShowOnDisabled="True" ToolTip="服务停止后可修改"
-                              Margin="0,0,0,4"/>
                     <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
-                    <StackPanel IsEnabled="{Binding Rtu.Enabled}">
                     <Grid Style="{StaticResource FieldRow}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="110"/>
@@ -186,6 +307,167 @@
                         <ComboBox Grid.Column="1" ItemsSource="{Binding Rtu.StopBitsOptions}" SelectedItem="{Binding Rtu.SelectedStopBits}"/>
                     </Grid>
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- MQTT 通道（仅通讯方式选中 MQTT 时显示） -->
+            <Border Style="{StaticResource CommCardMqtt}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Purple}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="MQTT 通道"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
+                    <CheckBox Content="启用内置 broker（免外部 broker，通道自动连 127.0.0.1）"
+                              IsChecked="{Binding Mqtt.BuiltInBrokerEnabled}" Margin="0,0,0,4"/>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="内置监听端口"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Mqtt.BuiltInBrokerPortText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="内置 broker 监听端口（默认 1883），被占用时启动失败并提示"/>
+                    </Grid>
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Mqtt.BuiltInBrokerListenLocalOnly}"
+                              Margin="0,0,0,10"/>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Broker 地址"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 IsEnabled="{Binding Mqtt.CanEditExternalBroker}"
+                                 ToolTipService.ShowOnDisabled="True"
+                                 Text="{Binding Mqtt.BrokerHost, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="MQTT broker 的 IP 或主机名（如 127.0.0.1 / mosquitto.example.com）；勾选内置 broker 时暂不生效，原值保留"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="端口"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 IsEnabled="{Binding Mqtt.CanEditExternalBroker}"
+                                 ToolTipService.ShowOnDisabled="True"
+                                 Text="{Binding Mqtt.BrokerPortText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="默认 1883；勾选内置 broker 时暂不生效（通道固定连内置端点），原值保留"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="客户端 ID"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 Text="{Binding Mqtt.ClientId, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="broker 侧的设备唯一标识"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Topic 前缀"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 Text="{Binding Mqtt.TopicPrefix, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="发布 前缀/telemetry，订阅 前缀/write/输出区名 与 前缀/write/保持区名（区名跟随面板端口名小写，默认 y/hr）"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="发布间隔(ms)"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Mqtt.PublishIntervalText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="遥测周期发布间隔（50~60000 ms）"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="用户名"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 Text="{Binding Mqtt.Username, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="留空表示匿名连接"/>
+                    </Grid>
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="密码"/>
+                        <TextBox Grid.Column="1" Height="30" Padding="8,0"
+                                 Text="{Binding Mqtt.Password, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="明文保存于 settings.json（随设置导出）"/>
+                    </Grid>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                               Text="PLC 作为 MQTT 客户端连接 broker：周期发布面板点位遥测 JSON，订阅写入指令 topic（Y/HR）；断线自动重连。勾选内置 broker 后主程序自带服务端监听（可放开局域网），无需 mosquitto 等第三方组件"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- OPC-UA 服务（仅通讯方式选中 OPC-UA 时显示） -->
+            <Border Style="{StaticResource CommCardOpcUa}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Ok}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="OPC-UA 服务"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="监听端口"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding OpcUa.PortText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="opc.tcp 监听端口（默认 4840）"/>
+                    </Grid>
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding OpcUa.ListenLocalOnly}"
+                              Margin="0,12,0,0"/>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                               Text="上位机以 OPC UA 客户端接入 opc.tcp://地址:端口（匿名、无加密）；地址空间 PLCSimulator/四区文件夹（名称跟随面板端口名，默认 X|Y|IR|HR），X/IR 只读，Y/HR 可写"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- EtherNet-IP 服务（仅通讯方式选中 EtherNet-IP 时显示） -->
+            <Border Style="{StaticResource CommCardEnip}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Accent}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="EtherNet-IP 服务"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <StackPanel IsEnabled="{Binding CanEditConnectionSettings}">
+                    <Grid Style="{StaticResource FieldRow}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="110"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="监听端口"/>
+                        <TextBox Grid.Column="1" Width="140" Height="30" Padding="8,0" HorizontalAlignment="Left"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Enip.PortText, UpdateSourceTrigger=PropertyChanged}"
+                                 ToolTip="EtherNet/IP TCP/UDP 监听端口（默认 44818）"/>
+                    </Grid>
+                    <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Enip.ListenLocalOnly}"
+                              Margin="0,12,0,0"/>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                               Text="上位机以 EtherNet/IP 显式消息接入：CIP Symbol 类符号寻址读写（标签如 X0/Y1/IR7/HR12，0 基，区名跟随面板端口名），X/IR 只读、Y/HR 可写；UDP ListIdentity 广播可发现本设备"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

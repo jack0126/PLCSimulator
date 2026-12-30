@@ -59,6 +59,7 @@ public sealed class LadderEngine
             foreach (var rung in program.Rungs)
             {
                 if (rung.Enabled && rung.Output is { } output
+                    && output.Kind != CoilKind.None // 占位输出不写值：其 Target 默认 (Coil,0)，不排除会误锁 OUT00
                     && output.Target.Area == area && output.Target.Address == address)
                 {
                     return true;
@@ -168,17 +169,17 @@ public sealed class LadderEngine
                     }
                     if (variable.IsWordArea != needWord)
                     {
-                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? "寄存器区（IR/HR）" : "位区（X/Y）")}";
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，此处需要{(needWord ? $"寄存器区（{Notation.InputRegister}/{Notation.HoldingRegister}）" : $"位区（{Notation.Input}/{Notation.Output}）")}";
                         return false;
                     }
                     if (!needWord && bitMustBeCoil && variable.Area != LadderVarArea.Y)
                     {
-                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（Y）";
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，线圈/置位/复位输出只能写入线圈区（{Notation.Output}）";
                         return false;
                     }
                     if (needWord && wordMustBeHr && variable.Area != LadderVarArea.HR)
                     {
-                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（HR）";
+                        error = $"变量 {name} 是 {LadderVariable.AreaText(variable.Area)} 区，赋值/运算线圈目标只能写入保持寄存器区（{Notation.HoldingRegister}）";
                         return false;
                     }
                     target = new TargetRef(variable.ToDataArea(), variable.Address);

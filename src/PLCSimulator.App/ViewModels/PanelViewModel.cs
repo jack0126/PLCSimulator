@@ -11,16 +11,28 @@ namespace PLCSimulator.App.ViewModels;
 /// <summary>面板点位：标签可编辑，指示灯反映实时状态，点击可翻转。</summary>
 public partial class PanelPointVm : ObservableObject
 {
-    /// <summary>按面板记法（如 X00 / Y03）创建。</summary>
-    public PanelPointVm(string tag) => Tag = tag;
+    /// <summary>按区前缀与序号创建（isInput 决定输入实心圆 / 输出空心环，不再依赖前缀文本判断）。</summary>
+    public PanelPointVm(string prefix, int index, bool isInput)
+    {
+        Index = index;
+        IsInput = isInput;
+        _tag = $"{prefix}{index:D2}";
+    }
 
-    /// <summary>面板记法标签（决定 X 输入 / Y 输出与点位序号）。</summary>
-    public string Tag { get; }
+    /// <summary>点位序号（区首地址起算，前缀改名后据此重建 <see cref="Tag"/>）。</summary>
+    public int Index { get; }
+
+    /// <summary>面板记法标签（区前缀 + 两位序号，如 X00 / I03；前缀可在配置页自定义）。</summary>
+    [ObservableProperty]
+    private string _tag;
 
     /// <summary>输入点用实心圆，输出点用空心圆环。</summary>
-    public bool IsInput => Tag.StartsWith('X');
+    public bool IsInput { get; }
 
-    /// <summary>点位别名标签（可编辑，随 Panel 节持久化，MCP 别名解析同源）。</summary>
+    /// <summary>区前缀改名后重建标签（端口说明 Label 不受影响）。</summary>
+    internal void SetPrefix(string prefix) => Tag = $"{prefix}{Index:D2}";
+
+    /// <summary>端口说明标签（可编辑，随 Panel 节持久化，MCP 端口说明展示同源）。</summary>
     [ObservableProperty]
     private string _label = "";
 
@@ -45,11 +57,33 @@ public partial class PanelPointVm : ObservableObject
 /// <summary>面板寄存器点位：显示输入/保持寄存器实时值。</summary>
 public partial class PanelRegisterVm : ObservableObject
 {
-    /// <summary>按寄存器记法（如 IR00 / HR05）创建。</summary>
-    public PanelRegisterVm(string tag) => Tag = tag;
+    /// <summary>按区前缀与序号创建。</summary>
+    public PanelRegisterVm(string prefix, int index)
+    {
+        Index = index;
+        _tag = $"{prefix}{index:D2}";
+    }
 
-    /// <summary>寄存器面板记法标签。</summary>
-    public string Tag { get; }
+    /// <summary>寄存器序号（区首地址起算，前缀改名后据此重建 <see cref="Tag"/>）。</summary>
+    public int Index { get; }
+
+    /// <summary>寄存器面板记法标签（区前缀 + 两位序号，前缀可在配置页自定义）。</summary>
+    [ObservableProperty]
+    private string _tag;
+
+    /// <summary>区前缀改名后重建标签（端口说明 Label 不受影响）。</summary>
+    internal void SetPrefix(string prefix) => Tag = $"{prefix}{Index:D2}";
+
+    /// <summary>寄存器端口说明（经修改对话框编辑，随 Panel 节持久化）。</summary>
+    [ObservableProperty]
+    private string _label = "";
+
+    /// <summary>行 ToolTip：已设端口说明时显示端口说明，否则提示双击编辑。</summary>
+    public string RowToolTip => string.IsNullOrWhiteSpace(Label) ? "双击编辑端口" : $"双击编辑端口：{Tag}（{Label}）";
+
+    partial void OnLabelChanged(string value) => OnPropertyChanged(nameof(RowToolTip));
+
+    partial void OnTagChanged(string value) => OnPropertyChanged(nameof(RowToolTip));
 
     /// <summary>当前寄存器值（200ms 轮询刷新）。</summary>
     [ObservableProperty]
@@ -144,6 +178,166 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
 
     private static int ParseCount(string? text) => int.TryParse(text?.Trim(), out int n) ? Math.Clamp(n, 1, 256) : 1;
 
+    /// <summary>离散输入区前缀文本（配置页输入框；1~4 位 ASCII 字母，自动转大写，四区互不重复且不占用他区规范名）。</summary>
+    [ObservableProperty]
+    private string _inputPrefixText = Notation.CanonicalInput;
+
+    /// <summary>线圈区前缀文本（配置页输入框）。</summary>
+    [ObservableProperty]
+    private string _outputPrefixText = Notation.CanonicalOutput;
+
+    /// <summary>输入寄存器区前缀文本（配置页输入框）。</summary>
+    [ObservableProperty]
+    private string _irPrefixText = Notation.CanonicalInputRegister;
+
+    /// <summary>保持寄存器区前缀文本（配置页输入框）。</summary>
+    [ObservableProperty]
+    private string _hrPrefixText = Notation.CanonicalHoldingRegister;
+
+    /// <summary>四区前缀的读写入口（kind 选择对应 Notation 属性）。</summary>
+    private enum PrefixKind { Input, Output, Ir, Hr }
+
+    private string GetPrefix(PrefixKind kind) => kind switch
+    {
+        PrefixKind.Input => Notation.Input,
+        PrefixKind.Output => Notation.Output,
+        PrefixKind.Ir => Notation.InputRegister,
+        _ => Notation.HoldingRegister,
+    };
+
+    private void SetNotationPrefix(PrefixKind kind, string value)
+    {
+        switch (kind)
+        {
+            case PrefixKind.Input: Notation.Input = value; break;
+            case PrefixKind.Output: Notation.Output = value; break;
+            case PrefixKind.Ir: Notation.InputRegister = value; break;
+            default: Notation.HoldingRegister = value; break;
+        }
+    }
+
+    private void SetPrefixText(PrefixKind kind, string value)
+    {
+        switch (kind)
+        {
+            case PrefixKind.Input: InputPrefixText = value; break;
+            case PrefixKind.Output: OutputPrefixText = value; break;
+            case PrefixKind.Ir: IrPrefixText = value; break;
+            default: HrPrefixText = value; break;
+        }
+    }
+
+    /// <summary>回写输入框文本时挂起应用逻辑，避免"非法回退"再次触发校验形成递归。</summary>
+    private bool _syncingPrefix;
+
+    partial void OnInputPrefixTextChanged(string value) => ApplyPrefix(PrefixKind.Input, value);
+
+    partial void OnOutputPrefixTextChanged(string value) => ApplyPrefix(PrefixKind.Output, value);
+
+    partial void OnIrPrefixTextChanged(string value) => ApplyPrefix(PrefixKind.Ir, value);
+
+    partial void OnHrPrefixTextChanged(string value) => ApplyPrefix(PrefixKind.Hr, value);
+
+    /// <summary>校验并应用区前缀改名：非法（非大写字母/超长/与他区重复/占用他区规范名）时提示并回退输入框；
+    /// 合法则更新全局 <see cref="Notation"/>、原地重建该区点位 Tag（保留端口说明）并落盘。</summary>
+    private void ApplyPrefix(PrefixKind kind, string value)
+    {
+        if (_syncingPrefix)
+        {
+            return;
+        }
+        string current = GetPrefix(kind);
+        string upper = value?.Trim().ToUpperInvariant() ?? "";
+        bool valid = upper.Length is >= 1 and <= 4;
+        if (valid)
+        {
+            foreach (char ch in upper)
+            {
+                if (!char.IsAsciiLetter(ch))
+                {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if (!valid)
+        {
+            _reporter.Report($"区前缀 \"{value}\" 无效：应为 1~4 位大写字母（如 X / IR / AVI），已还原为 {current}");
+            RevertPrefixText(kind, current);
+            return;
+        }
+        var others = new[] { PrefixKind.Input, PrefixKind.Output, PrefixKind.Ir, PrefixKind.Hr }
+            .Where(k => k != kind).Select(GetPrefix);
+        if (others.Contains(upper, StringComparer.OrdinalIgnoreCase))
+        {
+            _reporter.Report($"区前缀 \"{upper}\" 与其他区重复，四个区前缀必须互不相同，已还原为 {current}");
+            RevertPrefixText(kind, current);
+            return;
+        }
+        // 其他区的规范名是保留字：内部记法与梯形图 XML 恒按规范名解析/持久化，若被窃取为自定义前缀，
+        // 规范名地址会被优先解释到本区（触点静默读错数据区），故禁止
+        string[] reserved = { Notation.CanonicalInput, Notation.CanonicalOutput, Notation.CanonicalInputRegister, Notation.CanonicalHoldingRegister };
+        string selfCanonical = kind switch
+        {
+            PrefixKind.Input => Notation.CanonicalInput,
+            PrefixKind.Output => Notation.CanonicalOutput,
+            PrefixKind.Ir => Notation.CanonicalInputRegister,
+            _ => Notation.CanonicalHoldingRegister,
+        };
+        if (upper != selfCanonical && reserved.Contains(upper, StringComparer.OrdinalIgnoreCase))
+        {
+            _reporter.Report($"区前缀 \"{upper}\" 是其他区的默认记法（保留名，梯形图文件按其持久化地址），不能用作自定义名，已还原为 {current}");
+            RevertPrefixText(kind, current);
+            return;
+        }
+        if (upper == current)
+        {
+            return;
+        }
+        SetNotationPrefix(kind, upper);
+        switch (kind)
+        {
+            case PrefixKind.Input:
+                foreach (PanelPointVm p in XPoints) p.SetPrefix(upper);
+                break;
+            case PrefixKind.Output:
+                foreach (PanelPointVm p in YPoints) p.SetPrefix(upper);
+                break;
+            case PrefixKind.Ir:
+                foreach (PanelRegisterVm p in IrPoints) p.SetPrefix(upper);
+                break;
+            default:
+                foreach (PanelRegisterVm p in HrPoints) p.SetPrefix(upper);
+                break;
+        }
+        OnPropertyChanged(nameof(InputTerminalLabel));
+        OnPropertyChanged(nameof(OutputTerminalLabel));
+        SaveConfig();
+    }
+
+    private void RevertPrefixText(PrefixKind kind, string current)
+    {
+        _syncingPrefix = true;
+        try
+        {
+            SetPrefixText(kind, current);
+        }
+        finally
+        {
+            _syncingPrefix = false;
+        }
+    }
+
+    /// <summary>面板左侧接线端子文字（跟随输入区前缀）。</summary>
+    public string InputTerminalLabel => $"输  入  端  （{Notation.Input}）";
+
+    /// <summary>面板右侧接线端子文字（跟随输出区前缀）。</summary>
+    public string OutputTerminalLabel => $"输  出  端  （{Notation.Output}）";
+
+    /// <summary>端口说明是否可编辑（任一服务运行中锁定，X/Y 行内输入框与 IR/HR 编辑对话框共用，由主 VM 启停时更新）。</summary>
+    [ObservableProperty]
+    private bool _canEditLabel = true;
+
     /// <summary>注入数据区、地址锁定、状态上报、对话框服务与持久化回调（配置变更时回写 settings.json）。</summary>
     public PanelViewModel(PlcDataStore store, IAddressLockProvider lockProvider, IStatusReporter reporter,
         IDialogService dialogs, Action persistRequested)
@@ -170,21 +364,22 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
         }
     }
 
-    /// <summary>按配置增减点位数量（保留已有标签）。</summary>
+    /// <summary>按配置增减点位数量（保留已有标签，前缀取 <see cref="Notation"/> 当前配置）。</summary>
     private void ApplyCounts()
     {
-        ResizePoints(XPoints, ParseCount(InputCountText), "X");
-        ResizePoints(YPoints, ParseCount(OutputCountText), "Y");
-        ResizeRegisters(IrPoints, ParseCount(IrCountText), "IR", WriteValueFromSlider);
-        ResizeRegisters(HrPoints, ParseCount(HrCountText), "HR", WriteHrValueFromSlider);
+        ResizePoints(XPoints, ParseCount(InputCountText), isInput: true);
+        ResizePoints(YPoints, ParseCount(OutputCountText), isInput: false);
+        ResizeRegisters(IrPoints, ParseCount(IrCountText), Notation.InputRegister, WriteValueFromSlider);
+        ResizeRegisters(HrPoints, ParseCount(HrCountText), Notation.HoldingRegister, WriteHrValueFromSlider);
         SaveConfig();
     }
 
-    private void ResizePoints(ObservableCollection<PanelPointVm> points, int count, string prefix)
+    private void ResizePoints(ObservableCollection<PanelPointVm> points, int count, bool isInput)
     {
+        string prefix = isInput ? Notation.Input : Notation.Output;
         while (points.Count < count)
         {
-            var point = new PanelPointVm($"{prefix}{points.Count:D2}");
+            var point = new PanelPointVm(prefix, points.Count, isInput);
             point.PropertyChanged += ChildConfigChanged;
             points.Add(point);
         }
@@ -201,7 +396,7 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
     {
         while (points.Count < count)
         {
-            points.Add(new PanelRegisterVm($"{prefix}{points.Count:D2}") { SliderWrite = sliderWrite });
+            points.Add(new PanelRegisterVm(prefix, points.Count) { SliderWrite = sliderWrite });
         }
         while (points.Count > count)
         {
@@ -246,7 +441,7 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
         {
             if (_lockProvider.IsLocked(DataArea.DiscreteInput, index))
             {
-                _reporter.Report($"X{index:D2} 正由梯形图驱动，手动翻转已忽略");
+                _reporter.Report($"{point.Tag} 正由梯形图驱动，手动翻转已忽略");
                 return;
             }
             _store.WriteDiscreteInput(index, !_store.ReadDiscreteInputs(index, 1)[0]);
@@ -255,7 +450,7 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
         index = YPoints.IndexOf(point);
         if (index >= 0 && _lockProvider.IsLocked(DataArea.Coil, index))
         {
-            _reporter.Report($"Y{index:D2} 正由梯形图驱动，手动翻转已忽略");
+            _reporter.Report($"{point.Tag} 正由梯形图驱动，手动翻转已忽略");
             return;
         }
         if (index >= 0)
@@ -351,18 +546,104 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
             _reporter.Report($"{point.Tag} 正由梯形图驱动，手动修改已忽略");
             return;
         }
-        ushort? newValue = _dialogs.ShowRegisterEdit(point.Tag, point.Value);
-        if (newValue is null)
+        (ushort Value, string Label)? edit = _dialogs.ShowPointEdit(point.Tag, point.Value, point.Label, CanEditLabel);
+        if (edit is null)
         {
             return; // 用户取消编辑
         }
-        if (area == DataArea.InputRegister)
+        // 对话框返回值已去首尾空白，与原值比较需同样 Trim，避免未编辑说明时因存量空白差异被误判为已修改（运行中还会绕过锁定落盘）
+        if (edit.Value.Label != point.Label.Trim())
         {
-            _store.WriteInputRegister(index, newValue.Value);
+            // 弹窗前 CanEditLabel 为 true 但停留期间服务启动时，说明输入框已渲染为可编辑，写回前复查避免绕过锁定落盘
+            if (CanEditLabel)
+            {
+                point.Label = edit.Value.Label;
+                SaveConfig();
+            }
+            else
+            {
+                _reporter.Report($"{point.Tag} 服务运行中，端口说明修改已忽略");
+            }
+        }
+        // 模态窗口期内引擎可能开始驱动该地址，写入前复查锁定（与弹窗前检查同语义）
+        if (_lockProvider.IsLocked(area, index))
+        {
+            _reporter.Report($"{point.Tag} 正由梯形图驱动，手动修改已忽略");
+        }
+        else if (area == DataArea.InputRegister)
+        {
+            _store.WriteInputRegister(index, edit.Value.Value);
         }
         else
         {
-            _store.WriteRegister(index, newValue.Value);
+            _store.WriteRegister(index, edit.Value.Value);
+        }
+    }
+
+    /// <summary>双击 X/Y 端口说明框：弹出对话框编辑通断值与说明，确定后一并更新（地址被梯形图驱动时提示并忽略）。</summary>
+    [RelayCommand]
+    private void EditPoint(PanelPointVm? point)
+    {
+        if (point is null)
+        {
+            return;
+        }
+        DataArea area;
+        int index = XPoints.IndexOf(point);
+        if (index >= 0)
+        {
+            area = DataArea.DiscreteInput;
+        }
+        else
+        {
+            index = YPoints.IndexOf(point);
+            if (index < 0)
+            {
+                return;
+            }
+            area = DataArea.Coil;
+        }
+        if (_lockProvider.IsLocked(area, index))
+        {
+            _reporter.Report($"{point.Tag} 正由梯形图驱动，手动修改已忽略");
+            return;
+        }
+        bool current = area == DataArea.DiscreteInput
+            ? _store.ReadDiscreteInputs(index, 1)[0]
+            : _store.ReadCoils(index, 1)[0];
+        (bool Value, string Label)? edit = _dialogs.ShowPointEdit(point.Tag, current, point.Label, CanEditLabel);
+        if (edit is null)
+        {
+            return; // 用户取消编辑
+        }
+        // 对话框返回值已去首尾空白，与原值比较需同样 Trim，避免未编辑说明时因存量空白差异被误判为已修改（运行中还会绕过锁定落盘）
+        if (edit.Value.Label != point.Label.Trim())
+        {
+            // 弹窗前 CanEditLabel 为 true 但停留期间服务启动时，说明输入框已渲染为可编辑，写回前复查避免绕过锁定落盘
+            if (CanEditLabel)
+            {
+                point.Label = edit.Value.Label; // ChildConfigChanged 监听 Label 变化自动持久化
+            }
+            else
+            {
+                _reporter.Report($"{point.Tag} 服务运行中，端口说明修改已忽略");
+            }
+        }
+        if (edit.Value.Value != current)
+        {
+            // 模态窗口期内引擎可能开始驱动该地址，写入前复查锁定（与弹窗前检查同语义）
+            if (_lockProvider.IsLocked(area, index))
+            {
+                _reporter.Report($"{point.Tag} 正由梯形图驱动，手动修改已忽略");
+            }
+            else if (area == DataArea.DiscreteInput)
+            {
+                _store.WriteDiscreteInput(index, edit.Value.Value);
+            }
+            else
+            {
+                _store.WriteCoil(index, edit.Value.Value);
+            }
         }
     }
 
@@ -394,8 +675,15 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
         OutputCount = ParseCount(OutputCountText),
         IrCount = ParseCount(IrCountText),
         HrCount = ParseCount(HrCountText),
-        XLabels = XPoints.Select(p => p.Label).ToList(),
-        YLabels = YPoints.Select(p => p.Label).ToList(),
+        InputPrefix = Notation.Input,
+        OutputPrefix = Notation.Output,
+        IrPrefix = Notation.InputRegister,
+        HrPrefix = Notation.HoldingRegister,
+        // 采集时统一去首尾空白，与寄存器对话框编辑路径（返回值恒 Trim）保持同一规范化口径
+        XLabels = XPoints.Select(p => p.Label.Trim()).ToList(),
+        YLabels = YPoints.Select(p => p.Label.Trim()).ToList(),
+        IrLabels = IrPoints.Select(p => p.Label.Trim()).ToList(),
+        HrLabels = HrPoints.Select(p => p.Label.Trim()).ToList(),
     };
 
     /// <summary>应用已保存的面板配置；计数与默认值相同时属性 setter 不触发 ApplyCounts，先显式建点再回填标签。</summary>
@@ -408,6 +696,11 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
         _suppressPersist = true;
         try
         {
+            // 先应用区前缀（setter 内更新 Notation 并重建已有点位 Tag），再建点使新前缀生效
+            InputPrefixText = Notation.Normalize(cfg.InputPrefix, Notation.CanonicalInput);
+            OutputPrefixText = Notation.Normalize(cfg.OutputPrefix, Notation.CanonicalOutput);
+            IrPrefixText = Notation.Normalize(cfg.IrPrefix, Notation.CanonicalInputRegister);
+            HrPrefixText = Notation.Normalize(cfg.HrPrefix, Notation.CanonicalHoldingRegister);
             if (cfg.InputCount > 0)
             {
                 InputCountText = cfg.InputCount.ToString();
@@ -427,11 +720,19 @@ public partial class PanelViewModel : ObservableObject, IPanelSnapshotProvider
             ApplyCounts();
             for (int i = 0; i < XPoints.Count && i < cfg.XLabels.Count; i++)
             {
-                XPoints[i].Label = cfg.XLabels[i];
+                XPoints[i].Label = cfg.XLabels[i].Trim();
             }
             for (int i = 0; i < YPoints.Count && i < cfg.YLabels.Count; i++)
             {
-                YPoints[i].Label = cfg.YLabels[i];
+                YPoints[i].Label = cfg.YLabels[i].Trim();
+            }
+            for (int i = 0; i < IrPoints.Count && i < cfg.IrLabels.Count; i++)
+            {
+                IrPoints[i].Label = cfg.IrLabels[i].Trim();
+            }
+            for (int i = 0; i < HrPoints.Count && i < cfg.HrLabels.Count; i++)
+            {
+                HrPoints[i].Label = cfg.HrLabels[i].Trim();
             }
         }
         finally

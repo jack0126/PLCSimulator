@@ -3,15 +3,18 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using PLCSimulator.App.ViewModels;
+using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Ladder;
 
 namespace PLCSimulator.App.Views;
 
 /// <summary>梯形图单元格编辑对话框（校验与结果构造在 LadderCellEditViewModel）。
-/// 地址输入框（目标地址 / 操作数寄存器）带前缀建议菜单：输入首字符 X / Y / I(IR) / H(HR) / $(变量)
+/// 地址输入框（目标地址 / 操作数寄存器）带前缀建议菜单：输入区前缀首字符（默认 X / Y / I(IR) / H(HR)）或 $（变量）
 /// 时弹出可输入值列表，随输入按前缀过滤（不分大小写），↑↓ 选择、回车 / Tab / 点击确认、Esc 关闭；
-/// 候选按元件类型上下文过滤（触点→X/Y+位区变量、输出线圈→Y+Y 区变量、比较/操作数→IR/HR+寄存器区变量、
-/// 运算线圈输出→HR+HR 区变量），地址候选覆盖 00~99，输入列表外的地址（如 X120）仍可自由键入。</summary>
+/// 候选按元件类型上下文过滤（触点→输入/输出+位区变量、输出线圈→输出+输出区变量、比较/操作数→输入寄存器/保持寄存器+寄存器区变量、
+/// 运算线圈输出→保持寄存器+保持寄存器区变量），地址候选覆盖 00~99（建议列表仅列当前端口名段，规范名 X/Y/IR/HR 仍可直接键入解析），
+/// 输入列表外的地址（如 X120）仍可自由键入；
+/// 区前缀跟随 配置→面板点位 的自定义记法（<see cref="Notation"/>）。</summary>
 public partial class LadderCellEditWindow : Window
 {
     private readonly LadderCellEditViewModel _viewModel;
@@ -112,17 +115,17 @@ public partial class LadderCellEditWindow : Window
         {
             if (!hrOnly)
             {
-                AddAddresses(candidates, "IR", "输入寄存器");
+                AddAddresses(candidates, Notation.InputRegister, "输入寄存器");
             }
-            AddAddresses(candidates, "HR", "保持寄存器");
+            AddAddresses(candidates, Notation.HoldingRegister, "保持寄存器");
         }
         else
         {
             if (!_viewModel.IsOutput)
             {
-                AddAddresses(candidates, "X", "离散输入");
+                AddAddresses(candidates, Notation.Input, "离散输入");
             }
-            AddAddresses(candidates, "Y", "线圈");
+            AddAddresses(candidates, Notation.Output, "线圈");
         }
         foreach (LadderVariable variable in _viewModel.Variables ?? [])
         {

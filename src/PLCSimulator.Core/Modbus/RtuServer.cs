@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO.Ports;
+using PLCSimulator.Core.Communication;
 using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Logging;
 
@@ -114,9 +115,10 @@ public sealed class RtuFrameAssembler
 }
 
 /// <summary>
-/// Modbus RTU Server：SerialPort 收发，帧间静默 ≥3.5 字符时间判定帧边界。
+/// Modbus RTU 通道（<see cref="ICommChannel"/> 实现）：SerialPort 收发，帧间静默 ≥3.5 字符时间判定帧边界；
+/// PDU 处理委托 <see cref="ModbusRequestHandler"/>。串口操作为同步实现，异步签名仅为对齐通道契约。
 /// </summary>
-public sealed class RtuServer
+public sealed class RtuServer : ICommChannel
 {
     private readonly PlcDataStore _store;
     private readonly RtuServerOptions _options;
@@ -156,8 +158,8 @@ public sealed class RtuServer
         return 3.5 * 11.0 * 1000 / baudRate;
     }
 
-    /// <summary>打开串口并启动后台读循环；已在运行时抛 <see cref="InvalidOperationException"/>。</summary>
-    public void Start()
+    /// <summary>打开串口并启动后台读循环；已在运行时抛 <see cref="InvalidOperationException"/>。ct 供外部联动停止（当前实现随 Stop 关闭，未使用）。</summary>
+    public Task StartAsync(CancellationToken ct = default)
     {
         lock (_stateLock)
         {
@@ -174,16 +176,17 @@ public sealed class RtuServer
             IsRunning = true;
             _readLoop = Task.Run(() => ReadLoop(port, _cts.Token));
         }
+        return Task.CompletedTask;
     }
 
     /// <summary>停止读循环并关闭串口（等待上限 1 秒）；未运行时为空操作。</summary>
-    public void Stop()
+    public Task StopAsync()
     {
         lock (_stateLock)
         {
             if (!IsRunning)
             {
-                return;
+                return Task.CompletedTask;
             }
             IsRunning = false;
             _cts!.Cancel();
@@ -199,6 +202,7 @@ public sealed class RtuServer
             _port.Dispose();
             _port = null;
         }
+        return Task.CompletedTask;
     }
 
     private void ReadLoop(SerialPort port, CancellationToken ct)
@@ -262,7 +266,7 @@ public sealed class RtuServer
     }
 
     /// <summary>
-    /// 处理一条完整 RTU 帧（无串口依赖，可单元测试）：CRC 校验 → UnitId 过滤 → 广播不回帧 → 复用 TCP 的 PDU 处理。
+    /// 处理一条完整 RTU 帧（无串口依赖，可单元测试）：CRC 校验 → UnitId 过滤 → 广播不回帧 → 复用 <see cref="ModbusRequestHandler"/> 的 PDU 处理。
     /// </summary>
     public static byte[]? ProcessFrame(PlcDataStore store, byte[] frame, byte? unitIdFilter = null)
     {
@@ -276,7 +280,7 @@ public sealed class RtuServer
         {
             return null;
         }
-        byte[] responsePdu = TcpServer.ProcessRequest(store, pdu);
+        byte[] responsePdu = ModbusRequestHandler.Process(store, pdu);
         if (unitId == 0)
         {
             return null; // 广播只执行不回帧
