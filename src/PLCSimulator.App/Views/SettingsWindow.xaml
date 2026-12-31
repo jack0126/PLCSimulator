@@ -140,7 +140,7 @@
                         <TextBox Grid.Row="2" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.InputPrefixText}"
-                                 TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 X 仍可直接使用"/>
+                                 TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 X 在面板/梯形图中仍可直接使用"/>
                         <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
                                    Foreground="{DynamicResource Accent}"><Run Text="{Binding Panel.InputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 线圈 Y -->
@@ -155,7 +155,7 @@
                         <TextBox Grid.Row="4" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.OutputPrefixText}"
-                                 TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 Y 仍可直接使用"/>
+                                 TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 Y 在面板/梯形图中仍可直接使用"/>
                         <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
                                    Foreground="{DynamicResource Orange}"><Run Text="{Binding Panel.OutputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 输入寄存器 IR -->
@@ -170,7 +170,7 @@
                         <TextBox Grid.Row="6" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.IrPrefixText}"
-                                 TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 IR 仍可直接使用"/>
+                                 TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 IR 在面板/梯形图中仍可直接使用"/>
                         <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
                                    Foreground="{DynamicResource Purple}"><Run Text="{Binding Panel.IrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 保持寄存器 HR -->
@@ -185,12 +185,12 @@
                         <TextBox Grid.Row="8" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.HrPrefixText}"
-                                 TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图/MCP 即时同步；MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效；规范名 HR 仍可直接使用"/>
+                                 TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 HR 在面板/梯形图中仍可直接使用"/>
                         <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
                                    Foreground="{DynamicResource Ok}"><Run Text="{Binding Panel.HrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                     </Grid>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"
-                               Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名仍可用），面板、梯形图、MCP 点位记法即时更新，MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效"/>
+                               Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名在面板、梯形图中仍可用），面板、梯形图点位记法即时更新；MCP 与 MQTT/OPC-UA/EtherNet-IP 对外寻址仅接受服务启动时快照的端口名，改名后需重启对应服务生效"/>
                 </StackPanel>
             </Border>
             <!-- 通讯方式（五选一） -->
@@ -377,7 +377,7 @@
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Topic 前缀"/>
                         <TextBox Grid.Column="1" Height="30" Padding="8,0"
                                  Text="{Binding Mqtt.TopicPrefix, UpdateSourceTrigger=PropertyChanged}"
-                                 ToolTip="发布 前缀/telemetry，订阅 前缀/write/输出区名 与 前缀/write/保持区名（区名跟随面板端口名小写，默认 y/hr）"/>
+                                 ToolTip="发布 前缀/telemetry，订阅 前缀/write/输出区名 与 前缀/write/保持区名（区名取服务启动时快照端口名的小写，默认 y/hr，改名需重启服务生效）"/>
                     </Grid>
                     <Grid Style="{StaticResource FieldRow}">
                         <Grid.ColumnDefinitions>
@@ -439,7 +439,7 @@
                     <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding OpcUa.ListenLocalOnly}"
                               Margin="0,12,0,0"/>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
-                               Text="上位机以 OPC UA 客户端接入 opc.tcp://地址:端口（匿名、无加密）；地址空间 PLCSimulator/四区文件夹（名称跟随面板端口名，默认 X|Y|IR|HR），X/IR 只读，Y/HR 可写"/>
+                               Text="上位机以 OPC UA 客户端接入 opc.tcp://地址:端口（匿名、无加密）；地址空间 PLCSimulator/四区文件夹（名称取服务启动时快照端口名，默认 X|Y|IR|HR，改名需重启服务生效），X/IR 只读，Y/HR 可写"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -467,7 +467,7 @@
                     <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Enip.ListenLocalOnly}"
                               Margin="0,12,0,0"/>
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
-                               Text="上位机以 EtherNet/IP 显式消息接入：CIP Symbol 类符号寻址读写（标签如 X0/Y1/IR7/HR12，0 基，区名跟随面板端口名），X/IR 只读、Y/HR 可写；UDP ListIdentity 广播可发现本设备"/>
+                               Text="上位机以 EtherNet/IP 显式消息接入：CIP Symbol 类符号寻址读写（标签如 X0/Y1/IR7/HR12，0 基，区名取服务启动时快照端口名，改名需重启服务生效），X/IR 只读、Y/HR 可写；UDP ListIdentity 广播可发现本设备"/>
                     </StackPanel>
                 </StackPanel>
             </Border>

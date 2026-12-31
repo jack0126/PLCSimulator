@@ -2,6 +2,16 @@
 
 ## v1.0.5（2026-12-30）
 
+### ♻️ 行为变更
+
+**MCP 寻址统一为服务启动快照（与 MQTT / OPC UA / EtherNet-IP 同约定）**
+
+- MCP 六个读写工具的地址解析、区/数量校验与结果展示改用 MCP 服务启动时捕获的 `CommPointAreas` 快照（四区端口名 + 点位数）：运行中改名或调整点位数不影响已运行服务，重启后仅按新端口名解析，旧规范名 X/Y/IR/HR 不再兜底
+- Core 新增 `CommPointAreas.Candidates()` 快照候选与 `TargetRef.TryParse(text, candidates, out)` 重载；面板/梯形图的宽松解析（规范名恒可用、自定义名等价）保持不变
+- MCP 服务页三处记法文案改为「运行中显示服务快照端口名、停止时预览当前配置」，与实际可寻址地址同源；配置页描述、四个前缀 ToolTip、MCP 页地址说明及 README/设计方案同步修正改名生效时机表述
+- 清理死代码：删除 `OpcUaAddressSpace.TryParseNodeIdText` 与四区规范文件夹名常量——服务器实际按 NodeId 精确匹配节点，该函数仅被单测调用，其「规范名兜底可解析」断言与真实行为不符；对应测试改为仅验证 NodeId 文本生成
+- 测试：`NotationTests` 新增快照候选解析两用例（仅快照名可解析、快照后实时改名不生效）
+
 ### ✨ 新功能
 
 **梯形图位运算线圈（and / or / xor）**

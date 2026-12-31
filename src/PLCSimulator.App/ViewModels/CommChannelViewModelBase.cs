@@ -79,8 +79,8 @@ public abstract partial class CommChannelViewModelBase : ObservableObject, IComm
         return int.TryParse(trimmed, out int port) && port is >= 1 and <= 65535 ? port.ToString() : fallback;
     }
 
-    /// <summary>捕获面板四区配置为通讯区定义快照（MQTT/OPC UA/EtherNet-IP 通道共用约定）。</summary>
-    protected static CommPointAreas CapturePanelAreas(IPanelSnapshotProvider panel)
+    /// <summary>捕获面板四区配置为通讯区定义快照（MQTT/OPC UA/EtherNet-IP/MCP 共用约定；须在 UI 线程调用）。</summary>
+    public static CommPointAreas CapturePanelAreas(IPanelSnapshotProvider panel)
     {
         SettingsStore.PanelConfig p = panel.CaptureConfig();
         return new CommPointAreas(p.InputCount, p.OutputCount, p.IrCount, p.HrCount)

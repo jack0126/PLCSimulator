@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using PLCSimulator.App.ViewModels;
+using PLCSimulator.Core.Communication;
 using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Ladder;
 
@@ -28,6 +29,11 @@ public sealed class McpServiceHost
     /// <summary>目标运行状态（gate 内读写）：Restart 仅在此为 true 时执行，避免主停止流程排队后服务复活。</summary>
     private bool _shouldRun;
 
+    /// <summary>当前运行服务的启动快照（未运行时为 null，读取方式与 <see cref="IsRunning"/> 相同）。
+    /// VM 展示文案据此取词，与服务实际寻址恒同源——含服务已在运行时重复启动的空转路径。</summary>
+    public CommPointAreas? ActiveAreas => _activeAreas;
+    private CommPointAreas? _activeAreas;
+
     /// <summary>优雅停止等待上限：超时强制断连，防止在途请求与 UI 线程互相等待拖长关窗。</summary>
     private const int StopTimeoutMs = 3000;
 
@@ -38,14 +44,16 @@ public sealed class McpServiceHost
     // 使 finally 的 gate.Release 不依赖发起方同步上下文——否则 UI 线程发起的停止/重启
     // 持有 gate 期间关窗（ShutdownServices 同步等待）会形成无界死锁。
 
-    /// <summary>启动服务；端口占用等异常向上抛出，由调用方提示。</summary>
-    public async Task StartAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, bool listenLocalOnly, McpLogService log)
+    /// <summary>启动服务（areas 为调用方在 UI 线程捕获的面板端口名/点位数启动快照，
+    /// 改名与点位调整在下次重启服务时生效，与 MQTT/OPC UA/EtherNet-IP 约定一致）；
+    /// 端口占用等异常向上抛出，由调用方提示。</summary>
+    public async Task StartAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, CommPointAreas areas, bool listenLocalOnly, McpLogService log)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
             _shouldRun = true;
-            await StartCoreAsync(store, panel, engine, listenLocalOnly, log).ConfigureAwait(false);
+            await StartCoreAsync(store, panel, engine, areas, listenLocalOnly, log).ConfigureAwait(false);
         }
         finally
         {
@@ -54,7 +62,7 @@ public sealed class McpServiceHost
     }
 
     /// <summary>重启以切换监听地址；目标状态为停止时跳过（与主停止流程排队后不再复活）。</summary>
-    public async Task RestartAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, bool listenLocalOnly, McpLogService log)
+    public async Task RestartAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, CommPointAreas areas, bool listenLocalOnly, McpLogService log)
     {
         await _gate.WaitAsync().ConfigureAwait(false);
         try
@@ -64,7 +72,7 @@ public sealed class McpServiceHost
                 return;
             }
             await StopCoreAsync().ConfigureAwait(false);
-            await StartCoreAsync(store, panel, engine, listenLocalOnly, log).ConfigureAwait(false);
+            await StartCoreAsync(store, panel, engine, areas, listenLocalOnly, log).ConfigureAwait(false);
         }
         finally
         {
@@ -73,7 +81,7 @@ public sealed class McpServiceHost
     }
 
     /// <summary>已持有 _gate 的启动实现；启动失败时释放已构建的 WebApplication，避免重试累积泄漏。</summary>
-    private async Task StartCoreAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, bool listenLocalOnly, McpLogService log)
+    private async Task StartCoreAsync(PlcDataStore store, IPanelSnapshotProvider panel, LadderEngine engine, CommPointAreas areas, bool listenLocalOnly, McpLogService log)
     {
         if (_app is not null)
         {
@@ -90,6 +98,7 @@ public sealed class McpServiceHost
         builder.Services.AddSingleton(panel);
         builder.Services.AddSingleton(engine);
         builder.Services.AddSingleton(log);
+        builder.Services.AddSingleton(typeof(CommPointAreas), areas);
         builder.Services.AddSingleton<PlcPanelTools>();
         builder.Services.AddMcpServer()
             .WithHttpTransport(o =>
@@ -155,6 +164,7 @@ public sealed class McpServiceHost
             throw;
         }
         _app = app;
+        _activeAreas = areas;
         _log = log;
         log.Log("服务", $"MCP 服务启动，监听 {BuildEndpoint(listenLocalOnly).Replace("/mcp", "")}");
     }
@@ -185,6 +195,7 @@ public sealed class McpServiceHost
             return;
         }
         _app = null;
+        _activeAreas = null;
         try
         {
             using var cts = new CancellationTokenSource(StopTimeoutMs);

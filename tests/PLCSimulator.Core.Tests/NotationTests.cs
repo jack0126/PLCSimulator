@@ -142,6 +142,38 @@ public class NotationTests : IDisposable
     }
 
     [Fact]
+    public void SnapshotCandidates_OnlyParseSnapshotNames()
+    {
+        // MCP 等对外寻址：仅接受服务启动快照端口名，无规范名兜底（与 MQTT/OPC-UA/EtherNet-IP 同一约定）
+        Notation.Output = "OUT";
+        var areas = new PLCSimulator.Core.Communication.CommPointAreas(4, 4, 2, 2)
+        {
+            InputName = Notation.Input,
+            OutputName = Notation.Output,
+            IrName = Notation.InputRegister,
+            HrName = Notation.HoldingRegister,
+        };
+        Assert.True(TargetRef.TryParse("OUT00", areas.Candidates(), out var custom));
+        Assert.Equal((DataArea.Coil, 0), (custom.Area, custom.Address));
+        Assert.False(TargetRef.TryParse("Y00", areas.Candidates(), out _));
+        // 未改名区快照即规范名，照常解析
+        Assert.True(TargetRef.TryParse("IR00", areas.Candidates(), out _));
+        // 宽松解析 TryParse 仍保留规范名兜底（面板/梯形图用）
+        Assert.True(TargetRef.TryParse("Y00", out var loose));
+        Assert.Equal(DataArea.Coil, loose.Area);
+    }
+
+    [Fact]
+    public void SnapshotCandidates_FrozenAtStartup_IgnoreLiveRename()
+    {
+        // 快照捕获后改名不影响已运行服务的寻址（重启服务才生效）
+        var areas = new PLCSimulator.Core.Communication.CommPointAreas(4, 4, 2, 2);
+        Notation.Output = "OUT";
+        Assert.True(TargetRef.TryParse("Y00", areas.Candidates(), out _));
+        Assert.False(TargetRef.TryParse("OUT00", areas.Candidates(), out _));
+    }
+
+    [Fact]
     public void TryParse_UnrenamedPrefixes_AcceptsCanonical()
     {
         Assert.True(TargetRef.TryParse("X05", out _));

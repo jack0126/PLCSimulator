@@ -144,7 +144,7 @@
                             <TextBlock Style="{StaticResource MiniTitle}" Text="地址与工具"/>
                         </DockPanel>
                         <TextBlock Style="{StaticResource CardBody}" Margin="0,8,0,0">
-                            <Run Text="地址接受面板记法 "/><Run Text="{Binding NotationAddressText, Mode=OneWay}" FontFamily="Consolas"/><Run Text="（端口名可在 配置→面板点位 自定义，自定义名与默认记法 X/Y/IR/HR 均可解析），端口说明仅用于识别端口用途，不能作为读写地址。"/>
+                            <Run Text="地址接受面板记法 "/><Run Text="{Binding NotationAddressText, Mode=OneWay}" FontFamily="Consolas"/><Run Text="（端口名可在 配置→面板点位 自定义；服务运行中仅解析本服务启动时快照的端口名，改名需重启 MCP 服务后按新名解析），端口说明仅用于识别端口用途，不能作为读写地址。"/>
                         </TextBlock>
                         <TextBlock Style="{StaticResource CardBody}" Margin="0,7,0,0">
                             <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、端口说明与当前值。"/>

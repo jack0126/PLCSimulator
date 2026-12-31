@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using PLCSimulator.Core.Communication;
 using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Ladder;
 
@@ -28,21 +29,37 @@ public partial class McpViewModel : ObservableObject
         Notation.Changed += RefreshNotationTexts;
     }
 
-    /// <summary>只读点位说明文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
-    public string NotationReadonlyText => $"{Notation.Input} 输入端口 / {Notation.InputRegister} 输入寄存器";
+    /// <summary>运行中 MCP 服务的端口名快照；未运行时为 null（文案回落到当前配置，即下次启动将用的名字）。</summary>
+    private CommPointAreas? _runningAreas;
 
-    /// <summary>可读写点位说明文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
-    public string NotationReadWriteText => $"{Notation.Output} 输出端口 / {Notation.HoldingRegister} 保持寄存器";
+    // 记法文案取词：运行中用服务启动快照（与 PlcPanelTools 实际寻址同源），停止时用当前配置预览
+    private string InName => _runningAreas?.InputName ?? Notation.Input;
+    private string OutName => _runningAreas?.OutputName ?? Notation.Output;
+    private string IrName => _runningAreas?.IrName ?? Notation.InputRegister;
+    private string HrName => _runningAreas?.HrName ?? Notation.HoldingRegister;
 
-    /// <summary>面板记法示例文案（MCP 服务页，跟随面板记法前缀配置）。</summary>
-    public string NotationAddressText => $"{Notation.Input}00 / {Notation.Output}00 / {Notation.InputRegister}00 / {Notation.HoldingRegister}00";
+    /// <summary>只读点位说明文案（MCP 服务页，运行中为服务快照端口名）。</summary>
+    public string NotationReadonlyText => $"{InName} 输入端口 / {IrName} 输入寄存器";
 
-    /// <summary>区前缀改名后刷新三处记法文案。</summary>
+    /// <summary>可读写点位说明文案（MCP 服务页，运行中为服务快照端口名）。</summary>
+    public string NotationReadWriteText => $"{OutName} 输出端口 / {HrName} 保持寄存器";
+
+    /// <summary>面板记法示例文案（MCP 服务页，运行中为服务快照端口名）。</summary>
+    public string NotationAddressText => $"{InName}00 / {OutName}00 / {IrName}00 / {HrName}00";
+
+    /// <summary>区前缀改名后刷新三处记法文案（服务运行中快照不变，停止时预览当前配置）。</summary>
     private void RefreshNotationTexts()
     {
         OnPropertyChanged(nameof(NotationReadonlyText));
         OnPropertyChanged(nameof(NotationReadWriteText));
         OnPropertyChanged(nameof(NotationAddressText));
+    }
+
+    /// <summary>同步宿主实际生效快照并重发记法文案通知（启停/重启返回后调用；宿主未运行时为 null）。</summary>
+    private void SetRunningAreas(CommPointAreas? areas)
+    {
+        _runningAreas = areas;
+        RefreshNotationTexts();
     }
 
     /// <summary>构造期载入已保存配置的守卫：置位期间属性变更只同步值与通知，不触发启停联动。</summary>
@@ -120,19 +137,24 @@ public partial class McpViewModel : ObservableObject
         }
     }
 
+    /// <summary>启停/重启前在 UI 线程捕获面板端口名与点位数快照（与三通道 CommPointAreas 约定一致）。</summary>
+    private CommPointAreas CaptureAreas() => CommChannelViewModelBase.CapturePanelAreas(_panel);
+
     private async Task ApplyAsync(bool enable)
     {
         try
         {
             if (enable)
             {
-                await _host.StartAsync(_store, _panel, _engine, ListenLocalOnly, _log);
+                await _host.StartAsync(_store, _panel, _engine, CaptureAreas(), ListenLocalOnly, _log);
+                SetRunningAreas(_host.ActiveAreas);
                 IsRunning = true;
                 _reporter.Report($"MCP 服务已启动：{Endpoint}");
             }
             else
             {
                 await _host.StopAsync();
+                SetRunningAreas(_host.ActiveAreas);
                 IsRunning = false;
                 _reporter.Report("MCP 服务已停止");
             }
@@ -140,6 +162,7 @@ public partial class McpViewModel : ObservableObject
         catch (Exception ex)
         {
             IsRunning = _host.IsRunning;
+            SetRunningAreas(_host.ActiveAreas);
             _reporter.Report($"MCP 服务{(enable ? "启动" : "停止")}失败：{ex.Message}");
         }
     }
@@ -149,8 +172,9 @@ public partial class McpViewModel : ObservableObject
         try
         {
             // 目标状态判定收敛在 host 的 gate 内：主停止流程排队后此处自动跳过，不会复活
-            await _host.RestartAsync(_store, _panel, _engine, ListenLocalOnly, _log);
+            await _host.RestartAsync(_store, _panel, _engine, CaptureAreas(), ListenLocalOnly, _log);
             IsRunning = _host.IsRunning;
+            SetRunningAreas(_host.ActiveAreas);
             if (IsRunning)
             {
                 _reporter.Report($"MCP 服务已重启：{Endpoint}");
@@ -159,6 +183,7 @@ public partial class McpViewModel : ObservableObject
         catch (Exception ex)
         {
             IsRunning = _host.IsRunning;
+            SetRunningAreas(_host.ActiveAreas);
             _reporter.Report($"MCP 服务重启失败：{ex.Message}");
         }
     }
@@ -168,7 +193,8 @@ public partial class McpViewModel : ObservableObject
     {
         try
         {
-            await _host.StartAsync(_store, _panel, _engine, ListenLocalOnly, _log);
+            await _host.StartAsync(_store, _panel, _engine, CaptureAreas(), ListenLocalOnly, _log);
+            SetRunningAreas(_host.ActiveAreas);
             IsRunning = true;
         }
         catch (Exception ex)
@@ -181,6 +207,7 @@ public partial class McpViewModel : ObservableObject
     public async Task StopWithServerAsync()
     {
         await _host.StopAsync();
+        SetRunningAreas(_host.ActiveAreas);
         IsRunning = false;
     }
 
@@ -191,6 +218,7 @@ public partial class McpViewModel : ObservableObject
         {
             Task.Run(() => _host.StopAsync()).GetAwaiter().GetResult();
             IsRunning = false;
+            SetRunningAreas(_host.ActiveAreas);
         }
         catch
         {

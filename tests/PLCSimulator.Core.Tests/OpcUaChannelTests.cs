@@ -24,16 +24,14 @@ public class OpcUaChannelTests
     [InlineData(DataArea.Coil, 3, "Y03")]
     [InlineData(DataArea.InputRegister, 7, "IR07")]
     [InlineData(DataArea.HoldingRegister, 12, "HR12")]
-    public void NodeIdText_RoundTrips(DataArea area, int index, string text)
+    public void NodeIdText_FormatsSnapshotNameZeroPadded(DataArea area, int index, string text)
     {
+        // 服务端按 NodeId 精确匹配，NodeIdText 即唯一可寻址文本（无规范名兜底解析，见类注释）
         Assert.Equal(text, OpcUaAddressSpace.NodeIdText(DefaultAreas, area, index));
-        Assert.True(OpcUaAddressSpace.TryParseNodeIdText(DefaultAreas, text, out DataArea parsed, out int parsedIndex));
-        Assert.Equal(area, parsed);
-        Assert.Equal(index, parsedIndex);
     }
 
     [Fact]
-    public void NodeIdText_UsesCustomPortName_ParseAcceptsBoth()
+    public void NodeIdText_UsesCustomPortName()
     {
         var areas = new PLCSimulator.Core.Communication.CommPointAreas(2, 2, 1, 2)
         {
@@ -41,27 +39,7 @@ public class OpcUaChannelTests
         };
         Assert.Equal("DI03", OpcUaAddressSpace.NodeIdText(areas, DataArea.DiscreteInput, 3));
         Assert.Equal("H12", OpcUaAddressSpace.NodeIdText(areas, DataArea.HoldingRegister, 12));
-        // 自定义名与规范名、补零与不补零均可解析
-        Assert.True(OpcUaAddressSpace.TryParseNodeIdText(areas, "DI03", out DataArea a, out int i));
-        Assert.Equal((DataArea.DiscreteInput, 3), (a, i));
-        Assert.True(OpcUaAddressSpace.TryParseNodeIdText(areas, "X3", out DataArea b, out int j));
-        Assert.Equal((DataArea.DiscreteInput, 3), (b, j));
-        Assert.True(OpcUaAddressSpace.TryParseNodeIdText(areas, "H12", out DataArea c, out int k));
-        Assert.Equal((DataArea.HoldingRegister, 12), (c, k));
-        Assert.True(OpcUaAddressSpace.TryParseNodeIdText(areas, "HR12", out DataArea d, out int m));
-        Assert.Equal((DataArea.HoldingRegister, 12), (d, m));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("Z1")]
-    [InlineData("X")]
-    [InlineData("X-1")]
-    [InlineData("X1a")]
-    public void TryParseNodeIdText_InvalidInputs_Rejected(string? text)
-    {
-        Assert.False(OpcUaAddressSpace.TryParseNodeIdText(DefaultAreas, text, out _, out _));
+        // 改名后旧规范名不再注册节点，服务器实际按 NodeId 精确匹配拒绝（端到端用例覆盖）
     }
 
     [Fact]

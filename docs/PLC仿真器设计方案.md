@@ -165,7 +165,7 @@ public sealed class PlcDataStore
 - **主 VM 统一编排**：`MainWindowViewModel.Channels` 持有全部通道 VM；启动时各启用通道**独立启动**（单通道失败仅提示、不阻断其余通道），全部停止后梯形图/MCP 不随启；状态栏按 `DisplayName + StatusLabel` 汇总；`IsRunning` 为“任一通道运行中”的计算属性，通道 `PropertyChanged` 统一驱动连接设置置灰与工具栏命令刷新
 - **通讯方式五选一（`CommMode`）**：配置页下拉在 Modbus-TCP / Modbus-RTU / MQTT / OPC-UA / EtherNet-IP 中互斥选一，统一派生各通道 `Enabled`，仅所选协议卡片显示、随启停开启；下拉运行中锁定；`LoadSettings` 按存档各通道启用标记回推下拉（按 TCP→RTU→MQTT→OPC-UA→EtherNet-IP 优先序，全禁用回退 TCP 并提示）；持久化沿用各通道 `Enabled` 字段，`settings.json` 结构不变
 - **新增通讯方式的接入清单**（MQTT、OPC UA、EtherNet/IP 均已按此清单接入，未改动任何编排代码）：① Core 实现 `ICommChannel`（协议栈自持目录，如 `Mqtt/`、`OpcUa/`、`Enip/`）② App 新增通道 VM 实现 `ICommChannelViewModel` ③ `Settings` 加配置节（如 `MqttConfig`）④ 配置页加卡片 ⑤ 主 VM `Channels` 列表追加——启停编排/状态栏/设置读写均无需改动
-- **命名跟随启动快照端口名**：协议通道对外暴露的地址使用面板记法前缀（`Notation`）**通道启动时快照**的端口名（MQTT 区键名/write topic 段小写、OPC UA 文件夹与 NodeId 前缀、EtherNet/IP 符号名），未自定义即规范名 X/Y/IR/HR；三通道**仅端口名可解析，不支持规范名兜底**（改前缀后需重启通道生效）。面板/梯形图编辑与 MCP 则经 `TargetRef.TryParse` 实时跟随当前端口名，且**规范名恒作等价别名**（自定义名在前、长前缀优先命中）
+- **命名跟随启动快照端口名**：协议通道对外暴露的地址使用面板记法前缀（`Notation`）**通道启动时快照**的端口名（MQTT 区键名/write topic 段小写、OPC UA 文件夹与 NodeId 前缀、EtherNet/IP 符号名），未自定义即规范名 X/Y/IR/HR；MCP 与三协议通道同约定：**对外仅启动快照端口名可解析，不支持规范名兜底**（改前缀后需重启对应服务生效，MCP 快照另含点位数）。面板/梯形图编辑则经 `TargetRef.TryParse` 实时跟随当前端口名，且**规范名恒作等价别名**（自定义名在前、长前缀优先命中）
 - **端口脏值回退按通道各自默认**：`LoadSettings` 规范化持久化端口串时各通道回退自己的标准端口（Modbus TCP→502、OPC UA→4840、EtherNet/IP→44818），不复用其他通道的回退值
 
 ### 4.5 MQTT 通道（`MqttChannel`）
@@ -188,7 +188,7 @@ public sealed class PlcDataStore
 
 - **接入**：`opc.tcp://{127.0.0.1|0.0.0.0}:{端口}`（默认 4840，仅本机开关同 TCP）；**匿名 + SecurityPolicy None**（联调定位，未开放加密/账号）；MaxSession 16
 - **证书引导**：参考栈即使仅 None 策略，CreateSession 也会用**应用证书校验接入域名**（缺失直接 BadUnexpectedError）——启动时在 `%AppData%\PLCSimulator\OpcUa\own` 目录存储（`certs/*.der` + `private/*.pfx` 结构）查找 CN=PLCSimulator 证书，不存在或主机名变化/临期时自动 RSA2048 自签（SAN 含主机名与 urn:PLCSimulator，EKU serverAuth，有效期 2 年）
-- **地址空间固定约定**（`OpcUaAddressSpace`，命名空间 `http://plcsimulator.org/opcua`）：Objects 下根文件夹 `PLCSimulator`，子文件夹取启动快照端口名（默认 `X`/`Y`/`IR`/`HR`），点位节点为命名空间内字符串 NodeId **"X00"/"Y03"/"IR07"/"HR12"**（0 基偏移、编号两位补零与面板显示记法一致；解析函数兼容不补零写法与规范名兜底，但节点文本为补零形式，旧不补零 NodeId 寻址返回 BadNodeIdUnknown）；位区 Boolean、寄存器区 UInt16；**X/IR 只读**（AccessLevel=CurrentRead），**Y/HR 可读写**；范围 = 启动时面板点位数量快照（`CommPointAreas`）
+- **地址空间固定约定**（`OpcUaAddressSpace`，命名空间 `http://plcsimulator.org/opcua`）：Objects 下根文件夹 `PLCSimulator`，子文件夹取启动快照端口名（默认 `X`/`Y`/`IR`/`HR`），点位节点为命名空间内字符串 NodeId **"X00"/"Y03"/"IR07"/"HR12"**（0 基偏移、编号两位补零与面板显示记法一致；服务端按 NodeId 精确匹配节点，仅启动快照端口名 + 补零文本可寻址，不补零写法与改名后的旧规范名均返回 BadNodeIdUnknown）；位区 Boolean、寄存器区 UInt16；**X/IR 只读**（AccessLevel=CurrentRead），**Y/HR 可读写**；范围 = 启动时面板点位数量快照（`CommPointAreas`）
 - **读写路径**：客户端写经 `OpcUaNodeManager.Write` 拦截（1.5.378 异步服务路径走 3 参 `Write(OperationContext,…)` 重载而非 5 参批处理重载）→ 校验（只读区 BadNotWritable、类型/范围不符 BadTypeMismatch）→ 直接落 `PlcDataStore`（与 Modbus/MQTT 同权，不检查梯形图地址锁）→ 立即回写节点值保证读后写一致；外部变更（Modbus/面板/梯形图）由通道后台循环默认 **100ms** 同步到节点并 `ClearChangeMasks` 推送订阅。客户端 Write 服务线程与后台同步线程对节点值/时间戳/变更掩码的修改**统一在节点管理器 `Lock` 内串行**（Write 拦截路径与 `SyncFromStore` 同锁协议，`base.Write` 在锁外调用避免重入）
 - **状态栏**：`OPC-UA :4840 · 会话 N · 写入拒绝 M`
 - **测试**：地址空间映射纯函数单测 + 真实 OPC UA 客户端端到端（读初值、写 Y/HR 落库、只读区拒绝、类型不符拒绝、外部变更订阅同步可见）
@@ -255,7 +255,7 @@ public sealed class PlcDataStore
 - **边沿记忆**：引擎内部三态字节数组（0=未知/1=false/2=true，按 集合×梯级×槽 展平）；引擎 Start、梯级数变化或梯级停用（含故障自动停用）时置未知，下个周期重建基线，避免启动/再启用产生伪边沿
 - **具名集合**：编辑器左侧为集合列表（新建/删除/重命名/点击切换打开），`LadderProgram` 带 Name；**所有集合按列表顺序同时参与扫描**；集合增删/载入 XML/梯级结构编辑受运行中锁定，切换打开集合与重命名运行中允许
 - **手动保存持久化**：集合增删、梯级增删、单元格回写、梯级启用勾选、变量编辑、载入 XML、重命名后仅标记"未保存"（集合列表项出现"保存"按钮，点击才落盘，支持"保存全部"）；落盘写 `%AppData%\PLCSimulator\Ladders\<集合名>.xml`（每集合一个文件，临时文件 + `File.Move(overwrite)` 原子替换，冲突检测 OrdinalIgnoreCase；重命名先写新文件再删旧文件，删除集合连带删文件）；关窗时有未保存修改弹"保存并退出 / 放弃 / 取消"三选，保存失败取消关闭；启动时全部载入（集合名取文件名，解析错误报告但不删文件；"0 梯级且有错误"的文件跳过不建集合），无文件时建默认"主程序"并落盘
-- 地址记法与面板页一致，区前缀默认 **X00 = 输入（1x）、Y00 = 输出（0x）、IR00 = 输入寄存器（3x）、HR00 = 保持寄存器（4x）**，可在配置页自定义为 1~4 位大写字母（全局单一事实源 `Notation`，四区互斥且不得占用他区默认名）；**内部记法恒以规范名 X/Y/IR/HR 为准，自定义名只是展示别名**：编辑对话框/快速切换/MCP 经 `TargetRef.TryParse` 解析时规范名恒可用、自定义名等价（同名冲突自定义名优先、长前缀优先命中；不支持 `coil:` / `di:` / `ir:` / `hr:` 冒号记法，编号仅接受纯数字）；目标与操作数另支持 `$变量名` 引用（见上文自定义变量）；梯形图 XML 恒以规范名持久化（`FormatCanonicalAddress`），载入按规范名解析、显示转为当前端口名，改名不影响已保存文件
+- 地址记法与面板页一致，区前缀默认 **X00 = 输入（1x）、Y00 = 输出（0x）、IR00 = 输入寄存器（3x）、HR00 = 保持寄存器（4x）**，可在配置页自定义为 1~4 位大写字母（全局单一事实源 `Notation`，四区互斥且不得占用他区默认名）；**内部记法恒以规范名 X/Y/IR/HR 为准，自定义名只是展示别名**：编辑对话框/快速切换经 `TargetRef.TryParse` 解析时规范名恒可用、自定义名等价（MCP 对外寻址仅接受服务启动快照端口名，见 4.9；同名冲突自定义名优先、长前缀优先命中；不支持 `coil:` / `di:` / `ir:` / `hr:` 冒号记法，编号仅接受纯数字）；目标与操作数另支持 `$变量名` 引用（见上文自定义变量）；梯形图 XML 恒以规范名持久化（`FormatCanonicalAddress`），载入按规范名解析、显示转为当前端口名，改名不影响已保存文件
 - 导通回显：每次扫描生成逐槽导通快照（`LadderScanResult`，外层按集合分组），UI 200ms 轮询高亮"电流路径"（绿色）；梯形图工具栏右端显示扫描周期信息（空闲"扫描周期 50ms"，运行中另附**单次扫描耗时**——引擎 Stopwatch 统计启动以来的累计平均耗时，随 200ms 轮询更新）
 - 运行中锁定：梯形图启动后禁止结构编辑（加删集合/梯级、改元件、载入 XML），线圈输出地址在四区表格与面板中锁定（`IAddressLockProvider`），手动编辑拒绝写入并提示
 - **故障隔离**：单个梯级执行异常只自动停用该梯级并通知 UI 提示（`RungFaulted` 事件带集合/梯级序号），不终止扫描循环
@@ -302,7 +302,7 @@ public sealed class PlcDataStore
 - **实现**：ModelContextProtocol.AspNetCore 1.4.2（Streamable HTTP）；WPF 进程内 Kestrel 承载，`SemaphoreSlim` 防并发启停
 - **端点**：端口固定 8765；监听地址随"仅本机"勾选（勾选 `127.0.0.1`，取消 `0.0.0.0` 局域网可接入）；`/mcp` 与根路径 `/` 同时映射（兼容只填 `host:port` 的客户端），另开 `/sse` 兼容旧版 HTTP+SSE 传输（会话模式 + `EnableLegacySse=true`：标准 Streamable HTTP 客户端连 `/mcp` 握手，旧版客户端 GET `/sse` 建 SSE 流后 POST `/message`）
 - **生命周期**：与 RTU/梯形图一致——随主工具栏"启动/停止"联动；配置页"启用 MCP 服务"复选框（`McpEnabled`，默认关）控制是否随启动拉起，运行中勾选/取消立即启停；"仅本机"（默认开）运行中修改立即重启生效；MCP 页不设启停按钮，仅显示状态胶囊/接入地址/说明；启动失败仅提示不阻断 TCP（与 RTU 同语义）
-- **工具集 `PlcPanelTools`**：只开放面板可见点位——X/IR 只读、Y/HR 可读写；`list_panel_points` / `read_x` / `read_y` / `write_y` / `read_ir` / `read_hr` / `write_hr`；地址仅面板记法（`TargetRef.TryParse`，区前缀可在配置页自定义，展示与解析随点位配置快照在同一次 UI 线程调度内读取；规范名恒作等价别名），端口说明不参与寻址、仅在 `list_panel_points` 与读写结果中随点位展示（如 `Y00(照明灯开关)`），供调用方把业务意图映射到地址；写入检查梯形图锁定（`IsLocked`），拒绝时返回文本错误——**全链路错误文本返回、不抛异常**；面板元数据经 `Dispatcher.Invoke` 切 UI 线程读取避免集合竞态
+- **工具集 `PlcPanelTools`**：只开放面板可见点位——X/IR 只读、Y/HR 可读写；`list_panel_points` / `read_x` / `read_y` / `write_y` / `read_ir` / `read_hr` / `write_hr`；地址仅面板记法（区端口名与点位数取 MCP 服务启动时捕获的 `CommPointAreas` 快照，经 `TargetRef.TryParse` 候选重载解析，**仅快照端口名可寻址、无规范名兜底**，改名/调数需重启 MCP 服务生效），端口说明不参与寻址、仅在 `list_panel_points` 与读写结果中随点位展示（如 `Y00(照明灯开关)`），供调用方把业务意图映射到地址；写入检查梯形图锁定（`IsLocked`），拒绝时返回文本错误——**全链路错误文本返回、不抛异常**；端口说明等面板元数据经 `Dispatcher.Invoke` 切 UI 线程读取避免集合竞态
 - **日志**：`McpLogService` 统一收集「服务」（启停）/「连接」（会话建立/关闭、SSE 流建立/断开）/「调用」（每个工具的调用与返回）三类日志，展示于底部日志区 MCP 卡片
 - **演示客户端**：`McpChatDemo` 演示「大模型 → MCP 工具 → PLC 点位」完整链路（MCP 客户端 + OpenAI 兼容 API）；`OpcUaDemo`（浏览/监视/单点读写，经 AccessLevel 判可写）、`EtherNetIPDemo`（显式消息读写/ListIdentity 发现/监视）、`MqttDemo`（遥测订阅/读写/独立拉起内置 broker）分别演示三个协议通道；四者均已挂入 `PLCSimulator.slnx`，协议类 Demo 带 `check` 子命令全自动验证
 
@@ -483,4 +483,4 @@ PLCSimulator/
 | 主题 | Light / Dark 双主题资源字典，随 settings.json 持久化，未登记值回退 Light | ✅ 已定 |
 | 面板默认点数 | 输入/输出 12 点、IR/HR 8 点（配置页 1~256 可调） | ✅ 已定 |
 | 通讯方式 | 配置页下拉**五选一互斥**（CommMode 派生各通道 Enabled，仅所选协议卡片显示；持久化沿用各通道 `Enabled` 字段，settings.json 结构不变） | ✅ 已定 |
-| 端口名模型 | **内部规范名 X/Y/IR/HR 恒定 + 自定义展示别名**：解析恒接受规范名（自定义名等价、长前缀优先）；MQTT/OPC UA/EtherNet-IP 对外命名仅取端口名启动快照，不支持规范名兜底 | ✅ 已定 |
+| 端口名模型 | **内部规范名 X/Y/IR/HR 恒定 + 自定义展示别名**：面板/梯形图内部解析恒接受规范名（自定义名等价、长前缀优先）；MCP 与 MQTT/OPC UA/EtherNet-IP 对外寻址不支持规范名兜底，统一取服务启动时的端口名/点位数快照，改名或调数量需重启对应服务 | ✅ 已定 |

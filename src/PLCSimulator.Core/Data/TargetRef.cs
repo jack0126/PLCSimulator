@@ -23,9 +23,13 @@ public readonly record struct TargetRef(DataArea Area, int Address)
         return int.TryParse(text, out value);
     }
 
-    /// <summary>解析面板记法地址（面板/梯形图编辑/MCP 输入；大小写不敏感，编号为纯十进制）：
+    /// <summary>解析面板记法地址（面板/梯形图编辑输入；大小写不敏感，编号为纯十进制）：
     /// 规范名 X/Y/IR/HR 恒可用，自定义端口名等价；失败返回 false，不抛异常。</summary>
-    public static bool TryParse(string? text, out TargetRef target)
+    public static bool TryParse(string? text, out TargetRef target) => TryParse(text, Notation.Candidates(), out target);
+
+    /// <summary>按给定前缀候选解析面板记法（对外通道用 <c>CommPointAreas.Candidates</c>
+    /// 的启动快照名：仅接受快照端口名，无规范名兜底）；大小写不敏感，编号为纯十进制。</summary>
+    public static bool TryParse(string? text, IEnumerable<(string Prefix, DataArea Area)> candidates, out TargetRef target)
     {
         target = default;
         if (string.IsNullOrWhiteSpace(text))
@@ -34,7 +38,7 @@ public readonly record struct TargetRef(DataArea Area, int Address)
         }
         text = text.Trim();
         // 候选已按长度降序，长前缀先命中避免 I/IR 类歧义
-        foreach ((string prefix, DataArea area) in Notation.Candidates())
+        foreach ((string prefix, DataArea area) in candidates)
         {
             if (text.Length > prefix.Length
                 && text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)

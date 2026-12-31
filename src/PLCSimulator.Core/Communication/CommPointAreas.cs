@@ -27,4 +27,18 @@ public readonly record struct CommPointAreas(int InputCount, int OutputCount, in
 
     /// <summary>按数据区取小写端口名（MQTT JSON 键名与 topic 段沿用小写约定）。</summary>
     public readonly string LowerNameFor(DataArea area) => NameFor(area).ToLowerInvariant();
+
+    /// <summary>快照端口名解析候选（仅四个快照名，无规范名兜底；重名去重保留前者、长前缀优先），
+    /// 供 TargetRef.TryParse 候选重载对外寻址。</summary>
+    public readonly IEnumerable<(string Prefix, DataArea Area)> Candidates() =>
+        new (string, DataArea)[]
+        {
+            (InputName, DataArea.DiscreteInput),
+            (OutputName, DataArea.Coil),
+            (IrName, DataArea.InputRegister),
+            (HrName, DataArea.HoldingRegister),
+        }
+        .GroupBy(c => c.Item1, StringComparer.OrdinalIgnoreCase)
+        .Select(g => g.First())
+        .OrderByDescending(c => c.Item1.Length);
 }
