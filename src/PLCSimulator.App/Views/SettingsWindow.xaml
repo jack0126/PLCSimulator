@@ -95,104 +95,6 @@
         </Grid.RowDefinitions>
         <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
         <StackPanel>
-            <!-- 面板点位 -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <DockPanel Style="{StaticResource CardHead}">
-                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Purple}"/>
-                        <TextBlock Style="{StaticResource CardTitle}" Text="面板点位"/>
-                    </DockPanel>
-                    <Border Style="{StaticResource CardDivider}"/>
-                    <!-- 每区一行：色点+区名 | 点数 | 前缀 | 记法预览；色点与面板页端子配色呼应 -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="92"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="16"/>
-                            <ColumnDefinition Width="56"/>
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="20"/>
-                            <RowDefinition Height="8"/>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="10"/>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="10"/>
-                            <RowDefinition Height="30"/>
-                            <RowDefinition Height="10"/>
-                            <RowDefinition Height="30"/>
-                        </Grid.RowDefinitions>
-                        <!-- 列头 -->
-                        <TextBlock Grid.Column="1" Text="点位数" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
-                        <TextBlock Grid.Column="3" Text="名称前缀" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
-                        <TextBlock Grid.Column="5" Text="记法" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
-                        <!-- 离散输入 X -->
-                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="0,0,8,0"/>
-                            <TextBlock Text="离散输入" Style="{StaticResource FieldLabel}"/>
-                        </StackPanel>
-                        <TextBox Grid.Row="2" Grid.Column="1" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="离散输入点位数（1~256），修改自动生效"/>
-                        <TextBox Grid.Row="2" Grid.Column="3" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Letters"
-                                 Text="{Binding Panel.InputPrefixText}"
-                                 TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 X 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
-                                   Foreground="{DynamicResource Accent}"><Run Text="{Binding Panel.InputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
-                        <!-- 线圈 Y -->
-                        <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Orange}" Margin="0,0,8,0"/>
-                            <TextBlock Text="线圈输出" Style="{StaticResource FieldLabel}"/>
-                        </StackPanel>
-                        <TextBox Grid.Row="4" Grid.Column="1" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="线圈点位数（1~256），修改自动生效"/>
-                        <TextBox Grid.Row="4" Grid.Column="3" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Letters"
-                                 Text="{Binding Panel.OutputPrefixText}"
-                                 TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 Y 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
-                                   Foreground="{DynamicResource Orange}"><Run Text="{Binding Panel.OutputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
-                        <!-- 输入寄存器 IR -->
-                        <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Purple}" Margin="0,0,8,0"/>
-                            <TextBlock Text="输入寄存器" Style="{StaticResource FieldLabel}"/>
-                        </StackPanel>
-                        <TextBox Grid.Row="6" Grid.Column="1" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.IrCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="输入寄存器数量（1~256），修改自动生效"/>
-                        <TextBox Grid.Row="6" Grid.Column="3" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Letters"
-                                 Text="{Binding Panel.IrPrefixText}"
-                                 TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 IR 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
-                                   Foreground="{DynamicResource Purple}"><Run Text="{Binding Panel.IrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
-                        <!-- 保持寄存器 HR -->
-                        <StackPanel Grid.Row="8" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Ok}" Margin="0,0,8,0"/>
-                            <TextBlock Text="保持寄存器" Style="{StaticResource FieldLabel}"/>
-                        </StackPanel>
-                        <TextBox Grid.Row="8" Grid.Column="1" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.HrCountText, UpdateSourceTrigger=PropertyChanged}"
-                                 TextAlignment="Center" ToolTip="保持寄存器数量（1~256），修改自动生效"/>
-                        <TextBox Grid.Row="8" Grid.Column="3" Height="30" Padding="8,0"
-                                 views:NumericTextInputFilter.Mode="Letters"
-                                 Text="{Binding Panel.HrPrefixText}"
-                                 TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 HR 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
-                                   Foreground="{DynamicResource Ok}"><Run Text="{Binding Panel.HrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
-                    </Grid>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"
-                               Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名在面板、梯形图中仍可用），面板、梯形图点位记法即时更新；MCP 与 MQTT/OPC-UA/EtherNet-IP 对外寻址仅接受服务启动时快照的端口名，改名后需重启对应服务生效"/>
-                </StackPanel>
-            </Border>
             <!-- 通讯方式（五选一） -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
@@ -469,6 +371,105 @@
                     <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
                                Text="上位机以 EtherNet/IP 显式消息接入：CIP Symbol 类符号寻址读写（标签如 X0/Y1/IR7/HR12，0 基，区名取服务启动时快照端口名，改名需重启服务生效），X/IR 只读、Y/HR 可写；UDP ListIdentity 广播可发现本设备"/>
                     </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- 面板点位 -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <DockPanel Style="{StaticResource CardHead}">
+                        <Border Style="{StaticResource CardAccent}" Background="{DynamicResource Purple}"/>
+                        <TextBlock Style="{StaticResource CardTitle}" Text="面板点位"/>
+                    </DockPanel>
+                    <Border Style="{StaticResource CardDivider}"/>
+                    <!-- 每区一行：色点+区名 | 点数 | 前缀 | 记法预览；色点与面板页端子配色呼应 -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="92"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="16"/>
+                            <ColumnDefinition Width="56"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="20"/>
+                            <RowDefinition Height="8"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="30"/>
+                            <RowDefinition Height="10"/>
+                            <RowDefinition Height="30"/>
+                        </Grid.RowDefinitions>
+                        <!-- 列头 -->
+                        <TextBlock Grid.Column="1" Text="点位数" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <TextBlock Grid.Column="3" Text="名称前缀" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <TextBlock Grid.Column="5" Text="记法" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <!-- 离散输入 X -->
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="0,0,8,0"/>
+                            <TextBlock Text="离散输入" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="2" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="离散输入点位数（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="2" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.InputPrefixText}"
+                                 TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 X 在面板/梯形图中仍可直接使用"/>
+                        <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Accent}"><Run Text="{Binding Panel.InputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 线圈 Y -->
+                        <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Orange}" Margin="0,0,8,0"/>
+                            <TextBlock Text="线圈输出" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="4" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="线圈点位数（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="4" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.OutputPrefixText}"
+                                 TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 Y 在面板/梯形图中仍可直接使用"/>
+                        <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Orange}"><Run Text="{Binding Panel.OutputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 输入寄存器 IR -->
+                        <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Purple}" Margin="0,0,8,0"/>
+                            <TextBlock Text="输入寄存器" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="6" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.IrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="输入寄存器数量（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="6" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.IrPrefixText}"
+                                 TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 IR 在面板/梯形图中仍可直接使用"/>
+                        <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Purple}"><Run Text="{Binding Panel.IrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                        <!-- 保持寄存器 HR -->
+                        <StackPanel Grid.Row="8" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Ok}" Margin="0,0,8,0"/>
+                            <TextBlock Text="保持寄存器" Style="{StaticResource FieldLabel}"/>
+                        </StackPanel>
+                        <TextBox Grid.Row="8" Grid.Column="1" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Digits"
+                                 Text="{Binding Panel.HrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 TextAlignment="Center" ToolTip="保持寄存器数量（1~256），修改自动生效"/>
+                        <TextBox Grid.Row="8" Grid.Column="3" Height="30" Padding="8,0"
+                                 views:NumericTextInputFilter.Mode="Letters"
+                                 Text="{Binding Panel.HrPrefixText}"
+                                 TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 HR 在面板/梯形图中仍可直接使用"/>
+                        <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{DynamicResource Ok}"><Run Text="{Binding Panel.HrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
+                    </Grid>
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"
+                               Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名在面板、梯形图中仍可用），面板、梯形图点位记法即时更新；MCP 与 MQTT/OPC-UA/EtherNet-IP 对外寻址仅接受服务启动时快照的端口名，改名后需重启对应服务生效"/>
                 </StackPanel>
             </Border>
 
