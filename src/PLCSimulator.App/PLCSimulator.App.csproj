@@ -1,12 +1,9 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <!-- 通用层（ViewModels/Mcp/Settings/Ladder/UiDispatcher/ThemeManager 抽象）已抽取到共享项目，包依赖经传递引用流动 -->
     <ProjectReference Include="..\PLCSimulator.Core\PLCSimulator.Core.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.2" />
+    <ProjectReference Include="..\PLCSimulator.App.Shared\PLCSimulator.App.Shared.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

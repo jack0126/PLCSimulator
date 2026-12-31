@@ -1,7 +1,7 @@
 <UserControl x:Class="PLCSimulator.App.Views.ToolbarView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:PLCSimulator.App">
+             xmlns:local="clr-namespace:PLCSimulator.App;assembly=PLCSimulator.App.Shared">
     <!-- 顶部工具栏：启停 / 快照 / 主题切换 / 设置（DataContext 为 ToolbarViewModel，由 MainWindow 注入） -->
     <UserControl.Resources>
         <!-- 工具栏按钮：统一最小宽度 -->

@@ -22,20 +22,12 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.2" />
   </ItemGroup>
 
+  <!-- 通用层（ViewModels/Mcp/Settings/Ladder/UiDispatcher/ThemeManager 抽象）来自共享项目，包依赖经传递引用流动 -->
   <ItemGroup>
     <ProjectReference Include="..\PLCSimulator.Core\PLCSimulator.Core.csproj" />
-  </ItemGroup>
-
-  <!-- 与 WPF 项目共享的 UI 无关源码（ViewModels/Mcp 已验证零 System.Windows 依赖，MCP 派发经 UiDispatcher 抽象） -->
-  <ItemGroup>
-    <Compile Include="..\PLCSimulator.App\ViewModels\**\*.cs" LinkBase="Shared\ViewModels" />
-    <Compile Include="..\PLCSimulator.App\Mcp\**\*.cs" LinkBase="Shared\Mcp" />
-    <Compile Include="..\PLCSimulator.App\SettingsStore.cs" Link="Shared\SettingsStore.cs" />
-    <Compile Include="..\PLCSimulator.App\LadderStore.cs" Link="Shared\LadderStore.cs" />
+    <ProjectReference Include="..\PLCSimulator.App.Shared\PLCSimulator.App.Shared.csproj" />
   </ItemGroup>
 
   <!-- 发布后自动打包 PLCSimulator-avalonia-v<版本>-win-x64.zip（复用 WPF 项目的打包脚本，需 PATH 中有 7z）

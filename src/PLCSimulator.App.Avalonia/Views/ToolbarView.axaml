@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:PLCSimulator.App"
+             xmlns:local="clr-namespace:PLCSimulator.App;assembly=PLCSimulator.App.Shared"
              x:Class="PLCSimulator.App.Views.ToolbarView"
              x:CompileBindings="False">
     <!-- 顶部工具栏：启停 / 快照 / 主题切换 / 设置（DataContext 为 ToolbarViewModel，由 MainWindow 注入） -->
