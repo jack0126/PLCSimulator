@@ -30,10 +30,12 @@
     <ProjectReference Include="..\PLCSimulator.App.Shared\PLCSimulator.App.Shared.csproj" />
   </ItemGroup>
 
-  <!-- 发布后自动打包 PLCSimulator-avalonia-v<版本>-win-x64.zip（复用 WPF 项目的打包脚本，需 PATH 中有 7z）
-       PublishDir 以反斜杠结尾，cmd 会把 \" 当转义引号吞掉参数，必须先 TrimEnd -->
+  <!-- 发布后自动打包 PLCSimulator-avalonia-v<版本>.zip（复用项目根目录的打包脚本，需 PATH 中有 7z）
+       PublishDir 以反斜杠结尾，cmd 会把 \" 当转义引号吞掉参数，必须先 TrimEnd
+       第 4 参 keep-runtimes：Avalonia 产物依赖跨平台原生资产（Skia 等），不清理 runtimes
+       第 5 参 no-arch：Avalonia 包名不带 -win-x64 架构后缀 -->
   <Target Name="PostBuild" AfterTargets="Publish">
-    <Exec Command="call ..\PLCSimulator.App\PublishBuildEvent.bat &quot;$(Version)&quot; &quot;$(PublishDir.TrimEnd('\'))&quot; &quot;PLCSimulator-avalonia&quot;" />
+    <Exec Command="call ..\..\PublishAppBuildEvent.bat &quot;$(Version)&quot; &quot;$(PublishDir.TrimEnd('\'))&quot; &quot;PLCSimulator-avalonia&quot; keep-runtimes no-arch" />
   </Target>
 
 </Project>

@@ -440,7 +440,7 @@ PLCSimulator/
 ├─ OpcUaDemo/                      # 控制台 Demo：OPC UA 客户端（浏览/监视/读写/check）
 ├─ EtherNetIPDemo/                 # 控制台 Demo：EtherNet/IP 显式消息客户端（读写/发现/check）
 ├─ MqttDemo/                       # 控制台 Demo：MQTT 订阅/读写/独立内置 broker（check）
-├─ PLCSimulator-v<版本>-win-x64.zip # dotnet publish 后由 PostBuild 自动打包（PublishBuildEvent.bat，需 7z）
+├─ PLCSimulator-v<版本>-win-x64.zip # dotnet publish 后由 PostBuild 自动打包（PublishAppBuildEvent.bat，需 7z）
 └─ tests/
    └─ PLCSimulator.Core.Tests/     # xUnit：Crc16 / Frames / RequestHandler / Rtu /
                                    #        Snapshot / FloatCodec / PlcDataStore / Notation（规范名/别名解析）/

@@ -19,7 +19,8 @@
   </PropertyGroup>
 
   <Target Name="PostBuild" AfterTargets="Publish">
-    <Exec Command="call PublishBuildEvent.bat &quot;$(Version)&quot; &quot;$(PublishDir)&quot;" />
+    <!-- WPF 产物仅 win-x64，保留默认 runtimes 清理（不传第 4 参） -->
+    <Exec Command="call ..\..\PublishAppBuildEvent.bat &quot;$(Version)&quot; &quot;$(PublishDir)&quot;" />
   </Target>
 
 </Project>

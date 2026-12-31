@@ -55,7 +55,7 @@ dotnet run --project src/PLCSimulator.App.Avalonia
 # 运行测试
 dotnet test tests/PLCSimulator.Core.Tests
 
-# 发布 self-contained 单目录（PostBuild 自动打包 PLCSimulator-avalonia-v<版本>-win-x64.zip，需 PATH 中有 7z）
+# 发布 self-contained 单目录（PostBuild 自动打包 PLCSimulator-avalonia-v<版本>.zip，需 PATH 中有 7z）
 dotnet publish src/PLCSimulator.App.Avalonia -c Release -r win-x64 --self-contained
 
 # 遗留 WPF 入口（与 Avalonia 版并行保留，UI 逐页比对期间可随时回退）
