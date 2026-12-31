@@ -138,9 +138,16 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     /// <summary>全部通道停止后才允许修改连接类配置（各通道启用开关与连接参数），这些值在启动时一次性读取，运行中改值不会生效。</summary>
     public bool CanEditConnectionSettings => !IsRunning;
 
+    /// <summary>关窗清理已开始：通道在后台线程停止时 IsRunning 变化不再回刷 UI（命令刷新须 UI 线程，窗口已在关闭）。</summary>
+    private bool _shutdownStarted;
+
     /// <summary>通道 IsRunning 变化统一回传：刷新运行态派生属性与依赖方（面板标签、工具栏命令）。</summary>
     private void OnChannelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (_shutdownStarted)
+        {
+            return;
+        }
         if (e.PropertyName == nameof(ICommChannelViewModel.IsRunning))
         {
             OnPropertyChanged(nameof(IsRunning));
@@ -366,6 +373,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     /// <summary>关窗清理：同步停止全部通讯通道、MCP 与梯形图引擎，避免进程存活期间串口/端口残留占用。</summary>
     public void ShutdownServices()
     {
+        _shutdownStarted = true;
         foreach (ICommChannelViewModel channel in Channels)
         {
             try
