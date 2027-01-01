@@ -8,9 +8,9 @@
         <!-- DataGrid Fluent 主题先于 Controls，保证全局行/单元格样式覆盖生效 -->
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
         <StyleInclude Source="avares://PLCSimulator.App.Avalonia/Themes/Controls.axaml"/>
-        <!-- 全局默认字号/字体对齐 WPF（WPF 默认 12 号 Segoe UI，Avalonia Fluent 默认 14 号 Inter） -->
+        <!-- 全局默认字号 14 / 字体 Segoe UI（三档：12 辅助小字 / 14 正文默认 / 16 标题强调） -->
         <Style Selector="Window">
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontFamily" Value="Segoe UI"/>
         </Style>
     </Application.Styles>
@@ -42,10 +42,10 @@
                         <Path Classes="optionIcon" Data="{Binding Icon, Converter={StaticResource LadderIcon}}"
                               Stroke="{DynamicResource InkSoft}"
                               StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"/>
-                        <TextBlock Text="{Binding IconText}" FontSize="11" FontWeight="SemiBold"
+                        <TextBlock Text="{Binding IconText}" FontSize="12" FontWeight="SemiBold"
                                    Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock Classes="optionLabel" Grid.Column="1" Text="{Binding Label}" FontSize="12"
+                    <TextBlock Classes="optionLabel" Grid.Column="1" Text="{Binding Label}" FontSize="14"
                                VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
                 </Grid>
             </DataTemplate>

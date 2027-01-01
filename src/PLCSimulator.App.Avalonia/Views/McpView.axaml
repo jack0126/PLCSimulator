@@ -21,13 +21,13 @@
         </Style>
         <Style Selector="TextBlock.miniTitle">
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         </Style>
         <Style Selector="TextBlock.cardBody">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="LineHeight" Value="22"/>
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
         </Style>
@@ -71,20 +71,20 @@
                     HorizontalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse Width="9" Height="9" Margin="0,0,7,0"/>
-                    <TextBlock Classes="mcpStatus" Classes.running="{Binding IsRunning}" VerticalAlignment="Center" FontSize="12"/>
+                    <TextBlock Classes="mcpStatus" Classes.running="{Binding IsRunning}" VerticalAlignment="Center" FontSize="14"/>
                 </StackPanel>
             </Border>
-            <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas" FontSize="14" FontWeight="Bold"
+            <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas" FontSize="16" FontWeight="Bold"
                        HorizontalAlignment="Center" Margin="0,14,0,0"
                        Foreground="{DynamicResource Accent}"/>
-            <TextBlock Text="{Binding AccessHint}" FontSize="12"
+            <TextBlock Text="{Binding AccessHint}" FontSize="14"
                        HorizontalAlignment="Center" Margin="0,4,0,0"
                        Foreground="{DynamicResource InkMuted}"/>
-            <TextBlock FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"
+            <TextBlock FontSize="14" HorizontalAlignment="Center" Margin="0,6,0,0"
                        ToolTip.Tip="旧版 HTTP+SSE 传输客户端使用此地址">
                 <Run Text="旧版 SSE：" Foreground="{DynamicResource InkFaint}"/><Run Text="{Binding SseEndpoint, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource InkSoft}"/>
             </TextBlock>
-            <Border Height="1" Background="{DynamicResource Divider}" Margin="0,16,0,14"/>
+            <Border Height="1" Background="{DynamicResource Divider}" Margin="0,18,0,16"/>
             <!-- 接入方式：一句话说明启停联动 -->
             <Border Classes="infoCard">
                 <StackPanel>
@@ -96,23 +96,23 @@
                                Text="配置页勾选「启用 MCP 服务」后，随主工具栏「启动 / 停止」同步开关；运行中修改“仅本机”监听范围立即重启生效。"/>
                 </StackPanel>
             </Border>
-            <!-- 点位权限 / 地址与工具：两列并排 -->
-            <Grid Margin="0,10,0,0" ColumnDefinitions="*,10,*">
+            <!-- 点位权限 / 地址与工具：两列并排，右列文字长取更宽（4:5） -->
+            <Grid Margin="0,12,0,0" ColumnDefinitions="4*,10,5*">
                 <Border Grid.Column="0" Classes="infoCard">
-                    <StackPanel>
+                    <StackPanel VerticalAlignment="Center">
                         <DockPanel>
                             <Border Classes="miniAccent" Background="{DynamicResource Ok}" DockPanel.Dock="Left"/>
                             <TextBlock Classes="miniTitle" Text="点位权限"/>
                         </DockPanel>
-                        <DockPanel Margin="0,8,0,0">
+                        <DockPanel Margin="0,10,0,0">
                             <Border Classes="permBadge" BorderBrush="{DynamicResource Ok}" DockPanel.Dock="Right">
-                                <TextBlock Text="只读" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
+                                <TextBlock Text="只读" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
                             </Border>
                             <TextBlock Classes="cardBody" Text="{Binding NotationReadonlyText}"/>
                         </DockPanel>
-                        <DockPanel Margin="0,7,0,0">
+                        <DockPanel Margin="0,8,0,0">
                             <Border Classes="permBadge" BorderBrush="{DynamicResource Orange}" DockPanel.Dock="Right">
-                                <TextBlock Text="可读写" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Orange}"/>
+                                <TextBlock Text="可读写" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource Orange}"/>
                             </Border>
                             <TextBlock Classes="cardBody" Text="{Binding NotationReadWriteText}"/>
                         </DockPanel>
@@ -124,17 +124,17 @@
                             <Border Classes="miniAccent" Background="{DynamicResource Purple}" DockPanel.Dock="Left"/>
                             <TextBlock Classes="miniTitle" Text="地址与工具"/>
                         </DockPanel>
-                        <TextBlock Classes="cardBody" Margin="0,8,0,0">
+                        <TextBlock Classes="cardBody" Margin="0,10,0,0">
                             <Run Text="地址接受面板记法 "/><Run Text="{Binding NotationAddressText, Mode=OneWay}" FontFamily="Consolas"/><Run Text="（端口名可在 配置→面板点位 自定义；服务运行中仅解析本服务启动时快照的端口名，改名需重启 MCP 服务后按新名解析），端口说明仅用于识别端口用途，不能作为读写地址。"/>
                         </TextBlock>
-                        <TextBlock Classes="cardBody" Margin="0,7,0,0">
+                        <TextBlock Classes="cardBody" Margin="0,8,0,0">
                             <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、端口说明与当前值。"/>
                         </TextBlock>
                     </StackPanel>
                 </Border>
             </Grid>
-            <TextBlock Classes="cardBody" FontSize="11" Foreground="{DynamicResource InkFaint}"
-                       Margin="2,10,0,0" Text="连接与操作日志见底部日志区「MCP日志」卡片。"/>
+            <TextBlock Classes="cardBody" FontSize="12" Foreground="{DynamicResource InkFaint}"
+                       Margin="2,12,0,0" Text="连接与操作日志见底部日志区「MCP日志」卡片。"/>
         </StackPanel>
         </Grid>
         </ScrollViewer>

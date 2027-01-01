@@ -11,8 +11,8 @@
         <!-- ============ Tab 头（对应 WPF TabHeader） ============ -->
         <Style Selector="TabControl.mainTabs TabItem">
             <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
-            <!-- Fluent 主题直接给 TabItem 设了字号，需显式覆盖为 WPF 默认 12 -->
-            <Setter Property="FontSize" Value="12"/>
+            <!-- Fluent 主题直接给 TabItem 设了字号，需显式覆盖为全局默认 14 -->
+            <Setter Property="FontSize" Value="14"/>
             <!-- Fluent 默认 MinHeight=48/Padding 会撑高 Tab 条，需归零对齐 WPF（行高≈31） -->
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="MinWidth" Value="0"/>
@@ -52,7 +52,7 @@
             <Setter Property="Background" Value="Transparent"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <!-- Fluent 默认 MinHeight=32 会撑高日志工具条行，需归零对齐 WPF（行高≈38） -->
             <Setter Property="MinHeight" Value="0"/>
             <Setter Property="Template">
@@ -120,7 +120,7 @@
                 <!-- 操作提示：与运行状态同行，靠右对齐；空文本隐藏 -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding HintText}" VerticalAlignment="Center"
                            Margin="16,0,0,0" Foreground="{DynamicResource HintFg}"
-                           FontSize="12" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                           FontSize="14" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="40" TextTrimming="CharacterEllipsis"
                            ToolTip.Tip="{Binding HintText}"
                            IsVisible="{Binding HintText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                 <StackPanel Orientation="Horizontal" Margin="0,5">
@@ -129,11 +129,11 @@
                             CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1">
                         <StackPanel Orientation="Horizontal" Spacing="0">
                             <Ellipse Width="9" Height="9" Margin="0,0,7,0"/>
-                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12"/>
+                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="14"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="{Binding StatText}" Margin="16,0,0,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource InkFaint}" FontSize="12"/>
+                               Foreground="{DynamicResource InkFaint}" FontSize="14"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -147,7 +147,7 @@
                         BorderThickness="0,0,0,1" Padding="12,7">
                     <Grid>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
                             <Button Classes="logCard" Content="通讯日志" Classes.active="{Binding !ShowMcpLog}"
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="comm"/>
@@ -165,7 +165,7 @@
                                         VerticalAlignment="Center"
                                         ToolTip.Tip="清空通讯日志">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                         <TextBlock Text=" 清空" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -177,7 +177,7 @@
                                     IsVisible="{Binding ShowMcpLog}"
                                     ToolTip.Tip="清空MCP日志">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBlock Text=" 清空" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
@@ -189,7 +189,7 @@
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 ToolTip.Tip="收起/展开日志">
                             <TextBlock Text="{Binding LogCollapseGlyph}" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="11" VerticalAlignment="Center"/>
+                                       FontSize="12" VerticalAlignment="Center"/>
                         </Button>
                     </Grid>
                 </Border>

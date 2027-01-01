@@ -16,7 +16,7 @@
             <Style Selector="Button.segment">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontSize" Value="14"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Padding" Value="10,7"/>
                 <Setter Property="Template">
@@ -43,7 +43,7 @@
             <Style Selector="ToggleButton.segment">
                 <Setter Property="Background" Value="Transparent"/>
                 <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontSize" Value="14"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="Padding" Value="10,7"/>
                 <Setter Property="Template">
@@ -72,7 +72,7 @@
             <Style Selector="Button.menuItem">
                 <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
                 <Setter Property="Background" Value="Transparent"/>
-                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontSize" Value="14"/>
                 <Setter Property="Cursor" Value="Hand"/>
                 <Setter Property="HorizontalAlignment" Value="Stretch"/>
                 <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -116,14 +116,14 @@
                 <Button Classes="primary" Command="{Binding StartCommand}" MinWidth="96" Margin="0,0,8,0"
                         ToolTip.Tip="启动 TCP 服务；配置页勾选“启用 RTU”时同步启动串口，勾选“启用梯形图”时同步启动扫描，勾选“启用 MCP 服务”时同步启动 MCP">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         <TextBlock Text="启动" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button Classes="dangerText" Command="{Binding StopCommand}" MinWidth="96" Margin="0,0,8,0"
                         ToolTip.Tip="停止 TCP、RTU、MCP 服务与梯形图扫描">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         <TextBlock Text="停止" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -133,13 +133,13 @@
                 <!-- 快照 -->
                 <Button Classes="tool" Command="{Binding SaveSnapshotCommand}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         <TextBlock Text="保存快照" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
                 <Button Classes="tool" Command="{Binding LoadSnapshotCommand}" Margin="0">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         <TextBlock Text="载入快照" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
@@ -149,7 +149,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="0">
                 <TextBlock Text="&#xE771;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                            Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox Width="90"
+                <ComboBox Width="95"
                           ItemsSource="{x:Static local:ThemeManager.Options}"
                           SelectedItem="{Binding SelectedTheme, Converter={StaticResource ThemeNameOption}}"
                           ToolTip.Tip="切换界面主题（立即生效）"/>
@@ -166,31 +166,31 @@
                             <Border Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,6"/>
                             <!-- 设置下拉箭头（ToggleButton）：IsChecked 双向绑定 VM 的 IsSettingsMenuOpen，纯 MVVM 驱动 Popup -->
                             <ToggleButton Name="SettingsArrow" Grid.Column="2" Classes="segment segRight"
-                                          Padding="9" ToolTip.Tip="导出/导入设置"
+                                          Padding="8" ToolTip.Tip="导出/导入设置"
                                           IsChecked="{Binding IsSettingsMenuOpen, Mode=TwoWay}">
-                                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center"/>
+                                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                             </ToggleButton>
                             <!-- 导出/导入弹出菜单：LightDismiss 点击外部自动收起并回写 VM 状态 -->
                             <!-- Avalonia 的 Bottom 是水平居中对齐，与 WPF（左缘对齐）语义不同，须用 BottomEdgeAlignedLeft 复刻 -->
                             <Popup PlacementTarget="{Binding #SettingsArrow}" Placement="BottomEdgeAlignedLeft"
-                                   HorizontalOffset="-72" VerticalOffset="4"
+                                   HorizontalOffset="-75" VerticalOffset="4"
                                    IsOpen="{Binding IsSettingsMenuOpen, Mode=TwoWay}"
                                    IsLightDismissEnabled="True" WindowManagerAddShadowHint="False">
-                                <Border Width="100" Background="{DynamicResource BarBg}"
+                                <Border Width="105" Background="{DynamicResource BarBg}"
                                         BorderBrush="{DynamicResource Line}" BorderThickness="1"
                                         CornerRadius="6" Padding="4" BoxShadow="0 4 12 #33000000">
                                     <StackPanel>
                                         <Button Classes="menuItem"
                                                 Command="{Binding ExportSettingsCommand}" ToolTip.Tip="把 settings.json 与 Ladders 目录（%AppData%\PLCSimulator）打包为 zip 保存到所选位置">
                                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                                <TextBlock Text="&#xE792;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE792;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                                 <TextBlock Text="导出设置" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>
                                         <Button Classes="menuItem"
                                                 Command="{Binding ImportSettingsCommand}" ToolTip.Tip="从 zip 导入设置：压缩包内容暂存到 %AppData%\PLCSimulator\_will_be_import_settings_，重启应用时整体替换配置目录内容并强制重启生效">
                                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                                <TextBlock Text="&#xE8B6;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock Text="&#xE8B6;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                                                 <TextBlock Text="导入设置" VerticalAlignment="Center"/>
                                             </StackPanel>
                                         </Button>

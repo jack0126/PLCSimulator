@@ -61,7 +61,7 @@ public partial class MainWindow : Window
             Text = "面板已弹出到独立窗口，关闭该窗口后自动恢复显示。",
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13,
+            FontSize = 14,
         };
         placeholder.SetResourceReference(TextBlock.ForegroundProperty, "InkMuted");
         PanelTab.Content = placeholder;
@@ -69,6 +69,7 @@ public partial class MainWindow : Window
         var popup = new Window
         {
             Title = "面板 · 独立窗口",
+            FontSize = 14,
             Owner = null,
             Width = 1100,
             Height = 620,

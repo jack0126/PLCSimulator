@@ -30,7 +30,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Text="{Binding HexText}" FontSize="12" Foreground="{DynamicResource HexHint}"
+        <TextBlock Text="{Binding HexText}" FontSize="14" Foreground="{DynamicResource HexHint}"
                    FontFamily="Consolas" Margin="8,0,0,0" VerticalAlignment="Center"/>
     </StackPanel>
 </UserControl>

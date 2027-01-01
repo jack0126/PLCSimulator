@@ -15,7 +15,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="Padding" Value="12,6"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="CornerRadius" Value="6"/>
         <Setter Property="Template">
@@ -78,7 +78,7 @@
     <Style Selector="Button.bit">
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="FontFamily" Value="Consolas"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
         <Setter Property="Template">
@@ -120,7 +120,7 @@
         <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
         <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="8,7"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="BorderThickness" Value="0,0,1,1"/>
@@ -144,15 +144,21 @@
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     </Style>
 
-    <!-- 表格文本列：居中对齐（对应 WPF GridCellTextCenter，ElementStyle 用） -->
+    <!-- 表格文本列：居中对齐（对应 WPF GridCellTextCenter，ElementStyle 用）；
+         Fluent DataGrid 单元格不继承 DataGrid 上的 FontSize（实测按主题默认 14 渲染），
+         必须显式指定 Consolas 14 才能与 WPF 一致（二进制列 Button.bit 14 才会如 WPF 般略大于其他列） -->
     <Style Selector="TextBlock.center">
         <Setter Property="TextAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="FontFamily" Value="Consolas"/>
+        <Setter Property="FontSize" Value="14"/>
     </Style>
-    <!-- 表格文本列编辑态输入框：与展示态同样居中（对应 WPF GridCellTextCenterEdit） -->
+    <!-- 表格文本列编辑态输入框：与展示态同样居中（对应 WPF GridCellTextCenterEdit），字号字体同上显式指定 -->
     <Style Selector="TextBox.centerEdit">
         <Setter Property="TextAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontFamily" Value="Consolas"/>
+        <Setter Property="FontSize" Value="14"/>
     </Style>
     <!-- 表格纯数字列编辑态：在居中基础上限制只能键入/粘贴十进制数字（对应 WPF GridCellNumericEdit） -->
     <Style Selector="TextBox.numericEdit">
@@ -170,7 +176,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="CornerRadius" Value="0"/>
         <Setter Property="MinHeight" Value="0"/>
@@ -183,7 +189,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="8,5"/>
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -238,7 +244,7 @@
     <!-- ============ 下拉框 ============ -->
     <Style Selector="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="10,6"/>
         <!-- WPF 自定义模板无焦点外框，禁用 Avalonia 默认 focus adorner -->
         <Setter Property="FocusAdorner" Value="{x:Null}"/>
@@ -274,7 +280,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="8,4"/>
         <Setter Property="Height" Value="30"/>
         <!-- 覆盖 Fluent ComboBox 主题 MinHeight=32，保证 Height=30 生效 -->
@@ -334,7 +340,7 @@
     <!-- ============ 复选框 ============ -->
     <Style Selector="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template">
@@ -485,16 +491,16 @@
     <Style Selector="ListBox.logList ListBoxItem">
         <Setter Property="Padding" Value="4,2"/>
         <Setter Property="CornerRadius" Value="3"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
     </Style>
 
-    <!-- ============ ToolTip（对齐 WPF 系统提示：白底细灰边、深色 12 号字，替换 Fluent 默认深色气泡） ============ -->
+    <!-- ============ ToolTip（对齐 WPF 系统提示：白底细灰边、深色 14 号字，替换 Fluent 默认深色气泡） ============ -->
     <Style Selector="ToolTip">
         <Setter Property="Background" Value="{DynamicResource DropdownBg}"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontFamily" Value="Segoe UI"/>
         <Setter Property="Padding" Value="6,3"/>
         <Setter Property="CornerRadius" Value="3"/>

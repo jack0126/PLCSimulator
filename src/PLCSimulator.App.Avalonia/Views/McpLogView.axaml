@@ -4,7 +4,7 @@
              x:CompileBindings="False">
     <!-- MCP 连接与操作日志列表（DataContext 为 McpLogViewModel，由 MainWindow 注入；卡片切换显隐由宿主容器负责） -->
     <ListBox Name="McpLogList" Classes="logList" ItemsSource="{Binding Logs}" Margin="8"
-             FontFamily="Consolas" FontSize="12" BorderThickness="0" Background="{DynamicResource LogBg}">
+             FontFamily="Consolas" FontSize="14" BorderThickness="0" Background="{DynamicResource LogBg}">
         <ListBox.ItemTemplate>
             <DataTemplate>
                 <StackPanel Orientation="Horizontal" Spacing="10">
@@ -17,7 +17,7 @@
                             <Style Selector="Border.catBadge.conn"><Setter Property="Background" Value="{DynamicResource TxBg}"/></Style>
                             <Style Selector="Border.catBadge.svc"><Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/></Style>
                         </Border.Styles>
-                        <TextBlock Text="{Binding Category}" FontSize="11" HorizontalAlignment="Center"
+                        <TextBlock Text="{Binding Category}" FontSize="12" HorizontalAlignment="Center"
                                    Classes="catText"
                                    Classes.conn="{Binding Category, Converter={StaticResource StrEq}, ConverterParameter=连接}"
                                    Classes.svc="{Binding Category, Converter={StaticResource StrEq}, ConverterParameter=服务}">

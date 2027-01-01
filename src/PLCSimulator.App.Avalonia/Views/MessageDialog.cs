@@ -41,7 +41,7 @@ public sealed class MessageDialog : Window
         var text = new TextBlock
         {
             Text = message,
-            FontSize = 13,
+            FontSize = 14,
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 460,
             Foreground = FindBrush("Ink"),

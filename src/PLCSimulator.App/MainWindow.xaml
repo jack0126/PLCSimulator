@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
         Title="PLCSimulator"
+        FontSize="14"
         Height="736" Width="1152"
         ResizeMode="CanMinimize"
         Background="{DynamicResource WindowBg}" TextOptions.TextFormattingMode="Ideal">
@@ -62,7 +63,7 @@
             <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
             <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="Padding" Value="8,7"/>
             <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
             <Setter Property="BorderThickness" Value="0,0,1,1"/>
@@ -83,7 +84,7 @@
                 <!-- 操作提示：与运行状态同行，靠右对齐 -->
                 <TextBlock DockPanel.Dock="Right" Text="{Binding HintText}" VerticalAlignment="Center"
                            Margin="16,0,0,0" Foreground="{DynamicResource HintFg}"
-                           FontSize="12" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                           FontSize="14" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="40" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding HintText}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
@@ -123,11 +124,11 @@
                                     </Style>
                                 </Ellipse.Style>
                             </Ellipse>
-                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12"/>
+                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="14"/>
                         </StackPanel>
                     </Border>
                     <TextBlock Text="{Binding StatText}" Margin="16,0,0,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource InkFaint}" FontSize="12"/>
+                               Foreground="{DynamicResource InkFaint}" FontSize="14"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -152,7 +153,7 @@
                     <Setter Property="Background" Value="Transparent"/>
                     <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
                     <Setter Property="Cursor" Value="Hand"/>
-                    <Setter Property="FontSize" Value="12"/>
+                    <Setter Property="FontSize" Value="14"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="Button">
@@ -198,7 +199,7 @@
                         BorderThickness="0,0,0,1" Padding="12,7">
                     <Grid>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
                             <Button Content="通讯日志" Tag="comm" Style="{StaticResource LogCard}"
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="comm"/>
@@ -224,7 +225,7 @@
                                         VerticalAlignment="Center"
                                         ToolTip="清空通讯日志">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                         <TextBlock Text=" 清空" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </Button>
@@ -236,7 +237,7 @@
                                     Visibility="{Binding ShowMcpLog, Converter={StaticResource BoolToVis}}"
                                     ToolTip="清空MCP日志">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBlock Text=" 清空" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
@@ -248,7 +249,7 @@
                                 HorizontalAlignment="Right" VerticalAlignment="Center"
                                 ToolTip="收起/展开日志">
                             <TextBlock Text="{Binding LogCollapseGlyph}" FontFamily="Segoe MDL2 Assets"
-                                       FontSize="11" VerticalAlignment="Center"/>
+                                       FontSize="12" VerticalAlignment="Center"/>
                         </Button>
                     </Grid>
                 </Border>

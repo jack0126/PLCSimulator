@@ -77,7 +77,7 @@ public partial class MainWindow : Window
             Text = "面板已弹出到独立窗口，关闭该窗口后自动恢复显示。",
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 13,
+            FontSize = 14,
         };
         if (this.TryFindResource("InkMuted", out object? brush) && brush is IBrush ib) placeholder.Foreground = ib;
         PanelTab.Content = placeholder;

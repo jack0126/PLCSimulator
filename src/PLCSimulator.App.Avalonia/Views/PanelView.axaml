@@ -134,7 +134,7 @@
                                          ToolTip.Tip="双击编辑端口"/>
                                 <TextBlock Grid.Column="1" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
                                            Text="{Binding Tag}" Margin="8,0" TextAlignment="Right"
-                                           FontFamily="Consolas" FontSize="12"/>
+                                           FontFamily="Consolas" FontSize="14"/>
                                 <Button Grid.Column="2" Classes="led"
                                         Command="{Binding DataContext.TogglePointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                         CommandParameter="{Binding}"
@@ -169,7 +169,7 @@
                             <LayoutTransformControl.LayoutTransform>
                                 <RotateTransform Angle="90"/>
                             </LayoutTransformControl.LayoutTransform>
-                            <TextBlock Text="{Binding InputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="11"
+                            <TextBlock Text="{Binding InputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="12"
                                        HorizontalAlignment="Center"/>
                         </LayoutTransformControl>
                     </StackPanel>
@@ -188,11 +188,11 @@
                         <Button Margin="12,0,0,0"
                                 Command="{Binding DataContext.ResetAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                 ToolTip.Tip="将线圈/离散输入/输入寄存器/保持寄存器全部值复位为 0">
-                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         </Button>
                         <Button Name="PopoutButton" Margin="12,0,0,0" Click="OnPopoutClick"
                                 ToolTip.Tip="将面板切换到独立窗口显示，便于调试；关闭独立窗口后自动恢复">
-                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                         </Button>
                     </StackPanel>
 
@@ -205,7 +205,7 @@
                                         <DataTemplate>
                                             <Grid Height="26" Background="Transparent" ColumnDefinitions="Auto,*,Auto"
                                                   ToolTip.Tip="{Binding RowToolTip}">
-                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="12"
+                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="14"
                                                            Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
                                                 <!-- 双击热区仅限数值显示框：弹出端口编辑窗口（整行双击不再触发） -->
                                                 <Border Grid.Column="1" Background="{DynamicResource ValueBoxBg}" Classes="valueBox"
@@ -213,7 +213,7 @@
                                                         Cursor="Hand"
                                                         b:DoubleClickBehavior.Command="{Binding DataContext.EditRegisterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         b:DoubleClickBehavior.CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="13"
+                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="14"
                                                                FontWeight="Bold" Foreground="{DynamicResource ValueText}"
                                                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                                 </Border>
@@ -222,7 +222,7 @@
                                                         Command="{Binding DataContext.ToggleSliderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="弹出竖向滑块调节本寄存器值">
-                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                                                Foreground="{DynamicResource InkSoft}"/>
                                                 </Button>
                                                 <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
@@ -253,7 +253,7 @@
                                         <DataTemplate>
                                             <Grid Height="26" Background="Transparent" ColumnDefinitions="Auto,*,Auto"
                                                   ToolTip.Tip="{Binding RowToolTip}">
-                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="12"
+                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="14"
                                                            Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
                                                 <!-- 双击热区仅限数值显示框：弹出端口编辑窗口（整行双击不再触发） -->
                                                 <Border Grid.Column="1" Background="{DynamicResource ValueBoxBg}" Classes="valueBox"
@@ -261,7 +261,7 @@
                                                         Cursor="Hand"
                                                         b:DoubleClickBehavior.Command="{Binding DataContext.EditRegisterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         b:DoubleClickBehavior.CommandParameter="{Binding}">
-                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="13"
+                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="14"
                                                                FontWeight="Bold" Foreground="{DynamicResource ValueText}"
                                                                HorizontalAlignment="Right" VerticalAlignment="Center"/>
                                                 </Border>
@@ -270,7 +270,7 @@
                                                         Command="{Binding DataContext.ToggleSliderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="弹出竖向滑块调节本寄存器值">
-                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="12"
                                                                Foreground="{DynamicResource InkSoft}"/>
                                                 </Button>
                                                 <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
@@ -310,7 +310,7 @@
                             <LayoutTransformControl.LayoutTransform>
                                 <RotateTransform Angle="90"/>
                             </LayoutTransformControl.LayoutTransform>
-                            <TextBlock Text="{Binding OutputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="11"
+                            <TextBlock Text="{Binding OutputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="12"
                                        HorizontalAlignment="Center"/>
                         </LayoutTransformControl>
                     </StackPanel>
@@ -336,7 +336,7 @@
                                 </Button>
                                 <TextBlock Grid.Column="1" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
                                            Text="{Binding Tag}" Margin="8,0"
-                                           FontFamily="Consolas" FontSize="12"/>
+                                           FontFamily="Consolas" FontSize="14"/>
                                 <TextBox Grid.Column="2" Classes="field"
                                          Text="{Binding Label}" Margin="0,0,4,0"
                                          IsReadOnly="True" Cursor="Hand" Focusable="False"

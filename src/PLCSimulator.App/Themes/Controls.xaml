@@ -20,7 +20,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="Padding" Value="12,6"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="Template">
@@ -119,7 +119,7 @@
     <Style x:Key="BitButton" TargetType="Button">
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="FontFamily" Value="Consolas"/>
-        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
         <Setter Property="Template">
@@ -195,7 +195,7 @@
         <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="FontWeight" Value="Bold"/>
     </Style>
     <Style TargetType="TextBox">
@@ -204,7 +204,7 @@
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="8,5"/>
         <Setter Property="MinHeight" Value="30"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -239,7 +239,7 @@
     <!-- ============ 下拉框 ============ -->
     <Style TargetType="ComboBoxItem">
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="10,6"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Setter Property="Template">
@@ -273,7 +273,7 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="Padding" Value="8,4"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -360,7 +360,7 @@
     <!-- ============ 复选框 ============ -->
     <Style TargetType="CheckBox">
         <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
-        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontSize" Value="14"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -489,10 +489,10 @@
                       Stroke="{DynamicResource InkSoft}"
                       StrokeThickness="2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                       StrokeLineJoin="Round"/>
-                <TextBlock x:Name="IconText" Text="{Binding IconText}" FontSize="11" FontWeight="SemiBold"
+                <TextBlock x:Name="IconText" Text="{Binding IconText}" FontSize="12" FontWeight="SemiBold"
                            Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>
-            <TextBlock x:Name="LabelText" Grid.Column="1" Text="{Binding Label}" FontSize="12"
+            <TextBlock x:Name="LabelText" Grid.Column="1" Text="{Binding Label}" FontSize="14"
                        VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
         </Grid>
         <DataTemplate.Triggers>

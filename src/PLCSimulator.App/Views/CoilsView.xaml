@@ -11,7 +11,7 @@
                       CanUserAddRows="False" CanUserSortColumns="False"
                       GridLinesVisibility="None"
                       RowStyle="{StaticResource GridRowStyle}" CellStyle="{StaticResource GridCellStyle}"
-                      RowHeight="26" FontFamily="Consolas" FontSize="12"
+                      RowHeight="26" FontFamily="Consolas" FontSize="14"
                       BorderThickness="0"
                       VirtualizingPanel.VirtualizationMode="Recycling">
                 <DataGrid.Columns>

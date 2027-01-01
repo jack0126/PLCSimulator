@@ -35,8 +35,8 @@
         <!-- 地址建议菜单条目：候选值 + 区类型说明 -->
         <DataTemplate x:Key="SuggestItemTemplate">
             <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Text="{Binding Value}" FontSize="13" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="1" Text="{Binding Hint}" FontSize="11" Margin="12,0,0,0"
+                <TextBlock Text="{Binding Value}" FontSize="14" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Hint}" FontSize="12" Margin="12,0,0,0"
                            Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
             </Grid>
         </DataTemplate>
@@ -65,7 +65,7 @@
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
             </Border>
         </Popup>
-        <TextBlock Text="{Binding AddressTipText}" FontSize="11" Foreground="{DynamicResource InkSoft}"
+        <TextBlock Text="{Binding AddressTipText}" FontSize="12" Foreground="{DynamicResource InkSoft}"
                    TextWrapping="Wrap" Margin="0,4,0,0"
                    IsVisible="{Binding HasAddressTip}"/>
 

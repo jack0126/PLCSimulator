@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
-        Title="配置" Width="480" Height="680"
+        Title="配置" Width="480" Height="680" FontSize="14"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResizeWithGrip"
         ShowInTaskbar="False" Background="{DynamicResource WindowBg}">
     <Window.Resources>
@@ -28,7 +28,7 @@
         </Style>
         <Style x:Key="CardTitle" TargetType="TextBlock">
             <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontSize" Value="16"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="CardDivider" TargetType="Border">
@@ -42,7 +42,7 @@
         </Style>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
-            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontSize" Value="14"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <!-- 通讯协议卡片可见性：仅通讯方式下拉选中时显示（未选中即整卡隐藏，参数仍保留） -->
@@ -122,7 +122,7 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="12" Margin="0,10,0,0"
                                Text="Modbus-TCP、Modbus-RTU、MQTT、OPC-UA、EtherNet-IP 五选一：仅显示并开启所选协议的设置（其余协议参数保留、卡片隐藏），Modbus 网口与串口为互斥的两种独立协议"/>
                 </StackPanel>
             </Border>
@@ -312,7 +312,7 @@
                                  Text="{Binding Mqtt.Password, UpdateSourceTrigger=PropertyChanged}"
                                  ToolTip="明文保存于 settings.json（随设置导出）"/>
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="12" Margin="0,10,0,0"
                                Text="PLC 作为 MQTT 客户端连接 broker：周期发布面板点位遥测 JSON，订阅写入指令 topic（Y/HR）；断线自动重连。勾选内置 broker 后主程序自带服务端监听（可放开局域网），无需 mosquitto 等第三方组件"/>
                     </StackPanel>
                 </StackPanel>
@@ -340,7 +340,7 @@
                     </Grid>
                     <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding OpcUa.ListenLocalOnly}"
                               Margin="0,12,0,0"/>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="12" Margin="0,10,0,0"
                                Text="上位机以 OPC UA 客户端接入 opc.tcp://地址:端口（匿名、无加密）；地址空间 PLCSimulator/四区文件夹（名称取服务启动时快照端口名，默认 X|Y|IR|HR，改名需重启服务生效），X/IR 只读，Y/HR 可写"/>
                     </StackPanel>
                 </StackPanel>
@@ -368,7 +368,7 @@
                     </Grid>
                     <CheckBox Content="仅本机（127.0.0.1 可连接）" IsChecked="{Binding Enip.ListenLocalOnly}"
                               Margin="0,12,0,0"/>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,10,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="12" Margin="0,10,0,0"
                                Text="上位机以 EtherNet/IP 显式消息接入：CIP Symbol 类符号寻址读写（标签如 X0/Y1/IR7/HR12，0 基，区名取服务启动时快照端口名，改名需重启服务生效），X/IR 只读、Y/HR 可写；UDP ListIdentity 广播可发现本设备"/>
                     </StackPanel>
                 </StackPanel>
@@ -404,9 +404,9 @@
                             <RowDefinition Height="30"/>
                         </Grid.RowDefinitions>
                         <!-- 列头 -->
-                        <TextBlock Grid.Column="1" Text="点位数" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
-                        <TextBlock Grid.Column="3" Text="名称前缀" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
-                        <TextBlock Grid.Column="5" Text="记法" Foreground="{DynamicResource InkFaint}" FontSize="11"/>
+                        <TextBlock Grid.Column="1" Text="点位数" Foreground="{DynamicResource InkFaint}" FontSize="12"/>
+                        <TextBlock Grid.Column="3" Text="名称前缀" Foreground="{DynamicResource InkFaint}" FontSize="12"/>
+                        <TextBlock Grid.Column="5" Text="记法" Foreground="{DynamicResource InkFaint}" FontSize="12"/>
                         <!-- 离散输入 X -->
                         <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Accent}" Margin="0,0,8,0"/>
@@ -420,7 +420,7 @@
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.InputPrefixText}"
                                  TextAlignment="Center" ToolTip="离散输入区端口名（默认 X），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 X 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                        <TextBlock Grid.Row="2" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="14"
                                    Foreground="{DynamicResource Accent}"><Run Text="{Binding Panel.InputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 线圈 Y -->
                         <StackPanel Grid.Row="4" Orientation="Horizontal" VerticalAlignment="Center">
@@ -435,7 +435,7 @@
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.OutputPrefixText}"
                                  TextAlignment="Center" ToolTip="线圈区端口名（默认 Y），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 Y 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                        <TextBlock Grid.Row="4" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="14"
                                    Foreground="{DynamicResource Orange}"><Run Text="{Binding Panel.OutputPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 输入寄存器 IR -->
                         <StackPanel Grid.Row="6" Orientation="Horizontal" VerticalAlignment="Center">
@@ -450,7 +450,7 @@
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.IrPrefixText}"
                                  TextAlignment="Center" ToolTip="输入寄存器区端口名（默认 IR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 IR 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                        <TextBlock Grid.Row="6" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="14"
                                    Foreground="{DynamicResource Purple}"><Run Text="{Binding Panel.IrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                         <!-- 保持寄存器 HR -->
                         <StackPanel Grid.Row="8" Orientation="Horizontal" VerticalAlignment="Center">
@@ -465,10 +465,10 @@
                                  views:NumericTextInputFilter.Mode="Letters"
                                  Text="{Binding Panel.HrPrefixText}"
                                  TextAlignment="Center" ToolTip="保持寄存器区端口名（默认 HR），失焦后生效，面板/梯形图即时同步；MCP/MQTT/OPC-UA/EtherNet-IP 对外命名在下次启动服务时生效（重启后对外仅用新端口名）；规范名 HR 在面板/梯形图中仍可直接使用"/>
-                        <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="12"
+                        <TextBlock Grid.Row="8" Grid.Column="5" VerticalAlignment="Center" FontFamily="Consolas" FontSize="14"
                                    Foreground="{DynamicResource Ok}"><Run Text="{Binding Panel.HrPrefixText, Mode=OneWay}"/><Run Text="00"/></TextBlock>
                     </Grid>
-                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="11" Margin="0,12,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource InkFaint}" FontSize="12" Margin="0,12,0,0"
                                Text="点位数修改自动生效；端口名为 1~4 位字母（小写自动转大写），四区互不重复且不能占用他区默认名，失焦后生效；内部固定按 X/Y/IR/HR 处理，自定义名仅作展示别名（原规范名在面板、梯形图中仍可用），面板、梯形图点位记法即时更新；MCP 与 MQTT/OPC-UA/EtherNet-IP 对外寻址仅接受服务启动时快照的端口名，改名后需重启对应服务生效"/>
                 </StackPanel>
             </Border>

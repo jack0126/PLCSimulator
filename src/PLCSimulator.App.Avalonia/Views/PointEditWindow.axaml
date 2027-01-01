@@ -3,7 +3,7 @@
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
         x:Class="PLCSimulator.App.Views.PointEditWindow"
         x:CompileBindings="False"
-        Title="编辑端口" Width="320" SizeToContent="Height"
+        Title="编辑端口" Width="360" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" CanResize="False" CanMinimize="False" CanMaximize="False"
         ShowInTaskbar="False" Background="{DynamicResource WindowBg}">
     <Window.Styles>
@@ -27,11 +27,11 @@
                 <StackPanel>
                     <Grid Margin="0,0,0,10" ColumnDefinitions="4,Auto,*">
                         <Border Background="{DynamicResource Accent}" CornerRadius="2" VerticalAlignment="Stretch"/>
-                        <TextBlock Grid.Column="1" Text="{Binding TitleText}" FontSize="14" FontWeight="Bold"
+                        <TextBlock Grid.Column="1" Text="{Binding TitleText}" FontSize="16" FontWeight="Bold"
                                    Foreground="{DynamicResource Ink}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         <Grid Grid.Column="2" Margin="12,0,0,0">
                             <TextBox Name="LabelBox" Classes="field"
-                                     Height="26" FontSize="12"
+                                     Height="26" FontSize="14"
                                      IsEnabled="{Binding CanEditLabel}"
                                      Text="{Binding LabelText, UpdateSourceTrigger=PropertyChanged}"
                                      MaxLength="50"
@@ -40,13 +40,13 @@
                             <TextBlock Text="添加端口说明..." Classes="labelPlaceholder"
                                        Classes.empty="{Binding #LabelBox.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                        Classes.locked="{Binding !IsEnabled, ElementName=LabelBox}"
-                                       FontSize="12" Margin="1,0,0,0"
+                                       FontSize="14" Margin="1,0,0,0"
                                        Foreground="{DynamicResource InkFaint}" IsHitTestVisible="False"
                                        VerticalAlignment="Center"/>
                         </Grid>
                     </Grid>
                     <StackPanel IsVisible="{Binding ShowValueSection}">
-                        <TextBlock Text="数值（十进制 0~65535，或 0x 十六进制）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <TextBlock Text="数值（十进制 0~65535，或 0x 十六进制）" FontSize="14" Foreground="{DynamicResource InkSoft}"/>
                         <TextBox Name="ValueBox" Height="30" Padding="8,0" Margin="0,8,0,0"
                                  FontFamily="Consolas" FontSize="14" VerticalContentAlignment="Center"
                                  views:NumericTextInputFilter.Mode="U16"
@@ -54,7 +54,7 @@
                         <views:BitEditRow DataContext="{Binding Bits}" Margin="2,8,0,0"/>
                     </StackPanel>
                     <StackPanel IsVisible="{Binding ShowBitSection}">
-                        <TextBlock Text="数值（0 = 断开，1 = 导通）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <TextBlock Text="数值（0 = 断开，1 = 导通）" FontSize="14" Foreground="{DynamicResource InkSoft}"/>
                         <Grid Margin="0,8,0,0" ColumnDefinitions="*,Auto">
                             <TextBox Name="BitBox" Height="30" Padding="8,0"
                                      FontFamily="Consolas" FontSize="14" VerticalContentAlignment="Center"
@@ -64,7 +64,7 @@
                                       Margin="14,0,0,0" VerticalAlignment="Center"/>
                         </Grid>
                     </StackPanel>
-                    <TextBlock Text="{Binding ErrorText}" FontSize="11" Foreground="{DynamicResource ErrorText}"
+                    <TextBlock Text="{Binding ErrorText}" FontSize="12" Foreground="{DynamicResource ErrorText}"
                                Margin="2,6,0,0" IsVisible="{Binding HasError}"/>
                 </StackPanel>
             </Border>

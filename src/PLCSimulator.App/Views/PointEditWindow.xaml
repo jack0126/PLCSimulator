@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
-        Title="编辑端口" Width="320" SizeToContent="Height"
+        Title="编辑端口" Width="360" SizeToContent="Height" FontSize="14"
         WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
         ShowInTaskbar="False" Background="{DynamicResource WindowBg}">
     <Window.Resources>
@@ -28,18 +28,18 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Border Background="{DynamicResource Accent}" CornerRadius="2" VerticalAlignment="Stretch"/>
-                        <TextBlock Grid.Column="1" Text="{Binding TitleText}" FontSize="14" FontWeight="Bold"
+                        <TextBlock Grid.Column="1" Text="{Binding TitleText}" FontSize="16" FontWeight="Bold"
                                    Foreground="{DynamicResource Ink}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         <Grid Grid.Column="2" Margin="12,0,0,0">
                             <TextBox x:Name="LabelBox" Style="{StaticResource FieldBox}"
-                                     Height="26" FontSize="12"
+                                     Height="26" FontSize="14"
                                      IsEnabled="{Binding CanEditLabel}"
                                      ToolTipService.ShowOnDisabled="True"
                                      Text="{Binding LabelText, UpdateSourceTrigger=PropertyChanged}"
                                      MaxLength="50"
                                      ToolTip="端口说明（如：照明灯外部开关）"/>
                             <!-- 占位提示：可编辑且值为空时显示灰色字样，锁定态不显示 -->
-                            <TextBlock Text="添加端口说明..." FontSize="12" Margin="1,0,0,0"
+                            <TextBlock Text="添加端口说明..." FontSize="14" Margin="1,0,0,0"
                                        Foreground="{DynamicResource InkFaint}" IsHitTestVisible="False"
                                        VerticalAlignment="Center">
                                 <TextBlock.Style>
@@ -61,7 +61,7 @@
                         </Grid>
                     </Grid>
                     <StackPanel Visibility="{Binding ShowValueSection, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="数值（十进制 0~65535，或 0x 十六进制）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <TextBlock Text="数值（十进制 0~65535，或 0x 十六进制）" FontSize="14" Foreground="{DynamicResource InkSoft}"/>
                         <TextBox x:Name="ValueBox" Height="30" Padding="8,0" Margin="0,8,0,0"
                                  FontFamily="Consolas" FontSize="14" VerticalContentAlignment="Center"
                                  views:NumericTextInputFilter.Mode="U16"
@@ -69,7 +69,7 @@
                         <views:BitEditRow DataContext="{Binding Bits}" Margin="2,8,0,0"/>
                     </StackPanel>
                     <StackPanel Visibility="{Binding ShowBitSection, Converter={StaticResource BoolToVis}}">
-                        <TextBlock Text="数值（0 = 断开，1 = 导通）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <TextBlock Text="数值（0 = 断开，1 = 导通）" FontSize="14" Foreground="{DynamicResource InkSoft}"/>
                         <Grid Margin="0,8,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -83,7 +83,7 @@
                                       Margin="14,0,0,0" VerticalAlignment="Center"/>
                         </Grid>
                     </StackPanel>
-                    <TextBlock Text="{Binding ErrorText}" FontSize="11" Foreground="{DynamicResource ErrorText}"
+                    <TextBlock Text="{Binding ErrorText}" FontSize="12" Foreground="{DynamicResource ErrorText}"
                                Margin="2,6,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}"/>
                 </StackPanel>
             </Border>
