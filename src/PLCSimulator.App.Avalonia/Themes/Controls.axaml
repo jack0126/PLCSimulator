@@ -201,8 +201,10 @@
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
+                    <!-- 垂直对齐跟随 VerticalContentAlignment（单行输入框样式默认 Center 保持原状；
+                         脚本页多行编辑器设 Stretch，避免硬编码 Center 把短内容钉在中央） -->
                     <ScrollViewer Name="PART_ScrollViewer" Margin="{TemplateBinding Padding}"
-                                  VerticalAlignment="Center">
+                                  VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
                         <TextPresenter Name="PART_TextPresenter"
                                        Text="{TemplateBinding Text, Mode=TwoWay}"
                                        CaretIndex="{TemplateBinding CaretIndex}"

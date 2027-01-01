@@ -53,13 +53,18 @@ public static class SettingsStore
         }
     }
 
-    /// <summary>导出配置：把 settings.json 与 Ladders 目录写入目标 zip（顶层同名条目，磁盘上不存在对应内容时跳过）。</summary>
+    /// <summary>导出配置：把 settings.json、Ladders 目录与 scripts.lua 写入目标 zip（顶层同名条目，磁盘上不存在对应内容时跳过）。</summary>
     public static void ExportToZip(string zipPath)
     {
         using ZipArchive zip = ZipFile.Open(zipPath, ZipArchiveMode.Create);
         if (File.Exists(ConfigFile))
         {
             zip.CreateEntryFromFile(ConfigFile, "settings.json", CompressionLevel.Optimal);
+        }
+        string scriptFile = ScriptStore.FilePath;
+        if (File.Exists(scriptFile))
+        {
+            zip.CreateEntryFromFile(scriptFile, "scripts.lua", CompressionLevel.Optimal);
         }
         string laddersDir = LadderStore.Folder;
         if (Directory.Exists(laddersDir))
@@ -72,17 +77,18 @@ public static class SettingsStore
         }
     }
 
-    /// <summary>导入配置：校验 zip 至少含 settings.json 或 Ladders/ 前缀条目，然后整包解压到配置目录下的暂存目录
+    /// <summary>导入配置：校验 zip 至少含 settings.json、Ladders/ 前缀或 scripts.lua 条目，然后整包解压到配置目录下的暂存目录
     /// （%AppData%\PLCSimulator\_will_be_import_settings_），实际替换在下一次启动时进行；暂存目录已存在时先删除重建。</summary>
     public static void ImportFromZip(string zipPath)
     {
         using (ZipArchive zip = ZipFile.OpenRead(zipPath))
         {
             bool hasContent = zip.GetEntry("settings.json") is not null
-                || zip.Entries.Any(e => e.FullName.Replace('\\', '/').StartsWith("Ladders/", StringComparison.OrdinalIgnoreCase));
+                || zip.Entries.Any(e => e.FullName.Replace('\\', '/').StartsWith("Ladders/", StringComparison.OrdinalIgnoreCase))
+                || zip.GetEntry("scripts.lua") is not null;
             if (!hasContent)
             {
-                throw new InvalidDataException("压缩包中未找到 settings.json 或 Ladders 目录");
+                throw new InvalidDataException("压缩包中未找到 settings.json、Ladders 目录或 scripts.lua");
             }
             string pendingDir = Path.Combine(ConfigDir, PendingImportDirName);
             Directory.CreateDirectory(ConfigDir);
@@ -115,6 +121,8 @@ public static class SettingsStore
         public EnipConfig? Enip { get; set; }
         /// <summary>梯形图扫描是否启用（随主“启动/停止”联动）。</summary>
         public bool LadderEnabled { get; set; } = true;
+        /// <summary>Lua 脚本是否启用（随主“启动/停止”联动执行；默认关闭，示例脚本需手动启用）。</summary>
+        public bool ScriptEnabled { get; set; }
         /// <summary>MCP 服务是否启用（随主“启动/停止”联动）。</summary>
         public bool McpEnabled { get; set; }
         /// <summary>MCP 是否仅监听本机（取消后局域网可接入）。</summary>

@@ -13,6 +13,7 @@ public partial class ToolbarViewModel : ObservableObject
     private readonly LadderEngine _engine;
     private readonly IStatusReporter _reporter;
     private readonly Action _persistSettings;
+    private readonly Action _persistScript;
     private readonly IDialogService _dialogs;
     private readonly Action _openSettings;
     private readonly Action _restartApp;
@@ -22,13 +23,14 @@ public partial class ToolbarViewModel : ObservableObject
     /// <summary>注入数据源、引擎、状态上报、对话框与主 VM 的启停编排委托，组装启停命令。</summary>
     public ToolbarViewModel(PlcDataStore store, LadderEngine engine, IStatusReporter reporter,
         Func<Task> start, Func<Task> stop, Func<bool> canStart, Func<bool> canStop, Action persistSettings,
-        IDialogService dialogs, Action openSettings, Action restartApp, Func<bool> canExportImport,
+        Action persistScript, IDialogService dialogs, Action openSettings, Action restartApp, Func<bool> canExportImport,
         Func<bool> hasUnsavedLadderChanges)
     {
         _store = store;
         _engine = engine;
         _reporter = reporter;
         _persistSettings = persistSettings;
+        _persistScript = persistScript;
         _dialogs = dialogs;
         _openSettings = openSettings;
         _restartApp = restartApp;
@@ -79,7 +81,7 @@ public partial class ToolbarViewModel : ObservableObject
 
     // ---------- 设置导入导出 ----------
 
-    // 导出：settings.json 与 Ladders 目录完整打进 zip（顶层同名条目）；导入：解压到配置目录下的暂存目录，下次启动整体替换
+    // 导出：settings.json、Ladders 目录与 scripts.lua 完整打进 zip（顶层同名条目）；导入：解压到配置目录下的暂存目录，下次启动整体替换
 
     [RelayCommand(CanExecute = nameof(CanExportImport))]
     private void ExportSettings()
@@ -92,8 +94,9 @@ public partial class ToolbarViewModel : ObservableObject
             _reporter.Report("设置导出已取消：存在未保存的梯形图修改");
             return;
         }
-        // 先把当前内存中的设置落盘，保证导出的 zip 包含最新配置
+        // 先把当前内存中的设置与脚本落盘，保证导出的 zip 包含最新配置
         _persistSettings();
+        _persistScript();
         string defaultName = $"PLCSimulator设置-{DateTime.Now:yyyyMMdd-HHmmss}.zip";
         string? path = _dialogs.PickSavePath("压缩包|*.zip|全部文件|*.*", defaultName, "");
         if (path is null)
@@ -103,7 +106,7 @@ public partial class ToolbarViewModel : ObservableObject
         try
         {
             SettingsStore.ExportToZip(path);
-            _reporter.Report($"设置已导出（settings.json 与 Ladders 目录）：{path}");
+            _reporter.Report($"设置已导出（settings.json、Ladders 目录与 scripts.lua）：{path}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -129,7 +132,7 @@ public partial class ToolbarViewModel : ObservableObject
         }
 
         // 破坏性操作先确认：导入的 zip 解压到暂存目录，下次启动时整体替换配置目录
-        string message = "确定导入设置吗？\n\n压缩包内容将暂存到配置目录，重启应用时整体替换 %AppData%\\PLCSimulator 下的全部内容。\n导入后将强制重启应用。";
+        string message = "确定导入设置吗？\n\n压缩包内容将暂存到配置目录，重启应用时整体替换 %AppData%\\PLCSimulator 下的全部内容（含 settings.json、Ladders 目录与 scripts.lua）。\n脚本编辑器中未保存的修改将丢失，请先保存或复制到别处。\n导入后将强制重启应用。";
         if (!_dialogs.Confirm(message, "导入设置", ConfirmKind.Warning))
         {
             return;

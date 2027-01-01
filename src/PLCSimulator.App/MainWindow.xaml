@@ -147,7 +147,7 @@
                 </Style>
             </Border.Style>
             <Border.Resources>
-                <!-- 日志卡片按钮：选中态由 ShowMcpLog 与 Tag 组合触发 -->
+                <!-- 日志卡片按钮：选中态由 ActiveLogCard 与 Tag 一致触发 -->
                 <Style x:Key="LogCard" TargetType="Button">
                     <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
                     <Setter Property="Background" Value="Transparent"/>
@@ -174,7 +174,7 @@
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="comm"/>
-                                <Condition Binding="{Binding ShowMcpLog}" Value="False"/>
+                                <Condition Binding="{Binding ActiveLogCard}" Value="comm"/>
                             </MultiDataTrigger.Conditions>
                             <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
                             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -184,7 +184,17 @@
                         <MultiDataTrigger>
                             <MultiDataTrigger.Conditions>
                                 <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="mcp"/>
-                                <Condition Binding="{Binding ShowMcpLog}" Value="True"/>
+                                <Condition Binding="{Binding ActiveLogCard}" Value="mcp"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                            <Setter Property="FontWeight" Value="Bold"/>
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="script"/>
+                                <Condition Binding="{Binding ActiveLogCard}" Value="script"/>
                             </MultiDataTrigger.Conditions>
                             <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
                             <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -205,13 +215,16 @@
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="comm"/>
                             <Button Content="MCP日志" Tag="mcp" Style="{StaticResource LogCard}"
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="mcp"/>
-                            <!-- 通讯日志专属工具条：切到 MCP 日志时隐藏 -->
+                            <Button Content="脚本控制台" Tag="script" Style="{StaticResource LogCard}"
+                                    Command="{Binding SwitchLogCardCommand}" CommandParameter="script"/>
+                            <!-- 通讯日志专属工具条：仅通讯日志卡片显示 -->
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <StackPanel.Style>
                                     <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding ShowMcpLog}" Value="True">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            <DataTrigger Binding="{Binding ActiveLogCard}" Value="comm">
+                                                <Setter Property="Visibility" Value="Visible"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -230,12 +243,41 @@
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <Button Command="{Binding McpLog.ClearLogsCommand}" Style="{StaticResource FlatButton}"
+                            <Button Command="{Binding McpLog.ClearLogsCommand}"
                                     BorderThickness="0" Background="Transparent"
                                     Height="26" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
                                     VerticalAlignment="Center"
-                                    Visibility="{Binding ShowMcpLog, Converter={StaticResource BoolToVis}}"
                                     ToolTip="清空MCP日志">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ActiveLogCard}" Value="mcp">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Text=" 清空" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding Script.ClearLogsCommand}"
+                                    BorderThickness="0" Background="Transparent"
+                                    Height="26" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    ToolTip="清空脚本控制台">
+                                <Button.Style>
+                                    <Style TargetType="Button" BasedOn="{StaticResource FlatButton}">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ActiveLogCard}" Value="script">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Button.Style>
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBlock Text=" 清空" VerticalAlignment="Center"/>
@@ -268,7 +310,10 @@
                         <Border.Style>
                             <Style TargetType="Border">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ShowMcpLog}" Value="True">
+                                    <DataTrigger Binding="{Binding ActiveLogCard}" Value="mcp">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding ActiveLogCard}" Value="script">
                                         <Setter Property="Visibility" Value="Collapsed"/>
                                     </DataTrigger>
                                 </Style.Triggers>
@@ -277,8 +322,32 @@
                         <views:CommLogView x:Name="CommLogPanel" DataContext="{Binding CommLog}"/>
                     </Border>
                     <!-- MCP 连接与操作日志列表（见 Views/McpLogView.xaml） -->
-                    <Border Visibility="{Binding ShowMcpLog, Converter={StaticResource BoolToVis}}">
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActiveLogCard}" Value="mcp">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <views:McpLogView x:Name="McpLogPanel" DataContext="{Binding McpLog}"/>
+                    </Border>
+                    <!-- 脚本控制台：print 输出与引擎事件（见 Views/ScriptLogView.xaml） -->
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ActiveLogCard}" Value="script">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <views:ScriptLogView x:Name="ScriptLogPanel" DataContext="{Binding Script}"/>
                     </Border>
                 </Grid>
             </DockPanel>
@@ -293,6 +362,9 @@
             </TabItem>
             <TabItem Header="梯形图">
                 <views:LadderView DataContext="{Binding Ladder}"/>
+            </TabItem>
+            <TabItem Header="脚本">
+                <views:ScriptView DataContext="{Binding Script}"/>
             </TabItem>
             <TabItem Header="MCP服务">
                 <views:McpView DataContext="{Binding Mcp}"/>

@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PLCSimulator.App.Views.ScriptLogView"
+             x:CompileBindings="False">
+    <!-- 脚本控制台列表（print 输出与引擎事件，DataContext 为 ScriptViewModel，由 MainWindow 注入；卡片切换显隐由宿主容器负责） -->
+    <ListBox Name="ScriptLogList" Classes="logList" ItemsSource="{Binding Log.Lines}" Margin="8"
+             FontFamily="Consolas" FontSize="14" BorderThickness="0" Background="{DynamicResource LogBg}">
+        <ListBox.ItemTemplate>
+            <DataTemplate>
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding Time}" Foreground="{DynamicResource LogTimeFg}"/>
+                    <Border CornerRadius="3" Padding="6,1" Background="{DynamicResource GridHeaderBg}">
+                        <TextBlock Text="{Binding Script}" FontSize="12" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource InkSoft}"/>
+                    </Border>
+                    <TextBlock Text="{Binding Text}" Foreground="{DynamicResource LogHexFg}"/>
+                </StackPanel>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

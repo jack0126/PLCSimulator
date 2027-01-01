@@ -138,7 +138,7 @@
             </DockPanel>
         </Border>
 
-        <!-- ============ 底部日志区：通讯日志 / MCP 日志卡片切换 ============ -->
+        <!-- ============ 底部日志区：通讯日志 / MCP日志 / 脚本控制台卡片切换 ============ -->
         <Border DockPanel.Dock="Bottom" Classes="logArea" Classes.collapsed="{Binding LogCollapsed}"
                 Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="0,1,0,0">
@@ -149,13 +149,18 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="14"
                                        Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
-                            <Button Classes="logCard" Content="通讯日志" Classes.active="{Binding !ShowMcpLog}"
+                            <Button Classes="logCard" Content="通讯日志"
+                                    Classes.active="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=comm}"
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="comm"/>
-                            <Button Classes="logCard" Content="MCP日志" Classes.active="{Binding ShowMcpLog}"
+                            <Button Classes="logCard" Content="MCP日志"
+                                    Classes.active="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=mcp}"
                                     Command="{Binding SwitchLogCardCommand}" CommandParameter="mcp"/>
-                            <!-- 通讯日志专属工具条：切到 MCP 日志时隐藏 -->
+                            <Button Classes="logCard" Content="脚本控制台"
+                                    Classes.active="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=script}"
+                                    Command="{Binding SwitchLogCardCommand}" CommandParameter="script"/>
+                            <!-- 通讯日志专属工具条：仅通讯日志卡片显示 -->
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
-                                        IsVisible="{Binding !ShowMcpLog}">
+                                        IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=comm}">
                                 <CheckBox Classes="logCheck" Content="暂停" IsChecked="{Binding CommLog.IsLogPaused}" Margin="16,0,0,0"/>
                                 <CheckBox Classes="logCheck" Content="RX" IsChecked="{Binding CommLog.ShowRx}"/>
                                 <CheckBox Classes="logCheck" Content="TX" IsChecked="{Binding CommLog.ShowTx}"/>
@@ -174,8 +179,19 @@
                                     BorderThickness="0" Background="Transparent"
                                     Height="26" MinHeight="0" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
                                     VerticalAlignment="Center"
-                                    IsVisible="{Binding ShowMcpLog}"
+                                    IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=mcp}"
                                     ToolTip.Tip="清空MCP日志">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                    <TextBlock Text=" 清空" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Command="{Binding Script.ClearLogsCommand}"
+                                    BorderThickness="0" Background="Transparent"
+                                    Height="26" MinHeight="0" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=script}"
+                                    ToolTip.Tip="清空脚本控制台">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
                                     <TextBlock Text=" 清空" VerticalAlignment="Center"/>
@@ -195,12 +211,16 @@
                 </Border>
                 <Grid IsVisible="{Binding !LogCollapsed}">
                     <!-- 通讯日志列表（默认显示，见 Views/CommLogView.axaml） -->
-                    <Border IsVisible="{Binding !ShowMcpLog}">
+                    <Border IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=comm}">
                         <views:CommLogView Name="CommLogPanel" DataContext="{Binding CommLog}"/>
                     </Border>
                     <!-- MCP 连接与操作日志列表（见 Views/McpLogView.axaml） -->
-                    <Border IsVisible="{Binding ShowMcpLog}">
+                    <Border IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=mcp}">
                         <views:McpLogView Name="McpLogPanel" DataContext="{Binding McpLog}"/>
+                    </Border>
+                    <!-- 脚本控制台：print 输出与引擎事件（见 Views/ScriptLogView.axaml） -->
+                    <Border IsVisible="{Binding ActiveLogCard, Converter={StaticResource StrEq}, ConverterParameter=script}">
+                        <views:ScriptLogView Name="ScriptLogPanel" DataContext="{Binding Script}"/>
                     </Border>
                 </Grid>
             </DockPanel>
@@ -215,6 +235,9 @@
             </TabItem>
             <TabItem Header="梯形图">
                 <views:LadderView DataContext="{Binding Ladder}"/>
+            </TabItem>
+            <TabItem Header="脚本">
+                <views:ScriptView DataContext="{Binding Script}"/>
             </TabItem>
             <TabItem Header="MCP服务">
                 <views:McpView DataContext="{Binding Mcp}"/>

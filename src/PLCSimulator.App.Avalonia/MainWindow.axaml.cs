@@ -116,16 +116,26 @@ public partial class MainWindow : Window
         // 底部日志区卡片切换：只滚动当前可见的列表，另一侧新日志标志保留到切换后再消费；
         // 日志区收起时同样不消费标志，保留到重新展开后再定位最新一条
         if (_viewModel.LogCollapsed) return;
-        if (_viewModel.ShowMcpLog)
+        switch (_viewModel.ActiveLogCard)
         {
-            if (_viewModel.McpLog.ConsumeNewLogsFlag())
-            {
-                McpLogPanel.ScrollToLatest();
-            }
-        }
-        else if (_viewModel.CommLog.ConsumeNewLogsFlag())
-        {
-            CommLogPanel.ScrollToLatest();
+            case "mcp":
+                if (_viewModel.McpLog.ConsumeNewLogsFlag())
+                {
+                    McpLogPanel.ScrollToLatest();
+                }
+                break;
+            case "script":
+                if (_viewModel.Script.ConsumeNewLogsFlag())
+                {
+                    ScriptLogPanel.ScrollToLatest();
+                }
+                break;
+            default:
+                if (_viewModel.CommLog.ConsumeNewLogsFlag())
+                {
+                    CommLogPanel.ScrollToLatest();
+                }
+                break;
         }
     }
 

@@ -216,8 +216,10 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             CornerRadius="6" SnapsToDevicePixels="True">
+                        <!-- 垂直对齐跟随 VerticalContentAlignment（单行输入框样式默认 Center 保持原状；
+                             脚本页多行编辑器设 Stretch，避免硬编码 Center 把短内容钉在中央） -->
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
-                                      VerticalAlignment="Center"/>
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
