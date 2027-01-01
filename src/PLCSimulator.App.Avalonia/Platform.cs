@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Styling;
 using Avalonia.Threading;
 
 namespace PLCSimulator.App;
@@ -25,6 +26,12 @@ internal static class Platform
         var themeDict = (ResourceDictionary)AvaloniaXamlLoader.Load(uri);
 
         if (Application.Current is not { } app) return false;
+
+        // 同步 Fluent 的主题变体：未重模板的控件（TextBox/DataGrid 选中态等）按 RequestedThemeVariant
+        // 解析内置 ThemeDictionaries 的前景/选中画笔。只换自定义字典时系统深色模式下亮色主题仍取
+        // 深色变体（白字白底），编辑值不可见
+        app.RequestedThemeVariant = theme == ThemeManager.Dark ? ThemeVariant.Dark : ThemeVariant.Light;
+
         var dictionaries = app.Resources.MergedDictionaries;
         // 移除旧主题字典后插入到最前，保证 Controls 样式引用主题画笔
         if (_currentDict is not null) dictionaries.Remove(_currentDict);
