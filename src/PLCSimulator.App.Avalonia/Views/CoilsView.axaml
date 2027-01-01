@@ -13,7 +13,7 @@
                       CanUserSortColumns="False"
                       GridLinesVisibility="None"
                       RowHeight="26" FontFamily="Consolas" FontSize="14"
-                      BorderThickness="0">
+                      BorderThickness="0" Focusable="False">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="地址" Width="80" IsReadOnly="True">
                         <DataGridTemplateColumn.CellTemplate>
@@ -30,7 +30,7 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
-                    <DataGridTemplateColumn Header="二进制" Width="90" IsReadOnly="True">
+                    <DataGridTemplateColumn Header="二进制" Width="95" IsReadOnly="True">
                         <DataGridTemplateColumn.CellTemplate>
                             <DataTemplate>
                                 <TextBlock Text="{Binding BitBinary, Mode=OneWay}" Classes="center"/>

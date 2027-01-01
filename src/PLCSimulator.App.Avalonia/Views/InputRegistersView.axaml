@@ -20,7 +20,7 @@
                       CanUserSortColumns="False"
                       GridLinesVisibility="None"
                       RowHeight="26" FontFamily="Consolas" FontSize="14"
-                      BorderThickness="0"
+                      BorderThickness="0" Focusable="False"
                       b:DataGridEditBehavior.TrackEditing="True">
                 <DataGrid.Columns>
                     <DataGridTemplateColumn Header="地址" Width="80" IsReadOnly="True">

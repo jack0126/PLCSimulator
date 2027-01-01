@@ -159,6 +159,7 @@
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="FontFamily" Value="Consolas"/>
         <Setter Property="FontSize" Value="14"/>
+        <Setter Property="CornerRadius" Value="0"/>
     </Style>
     <!-- 表格纯数字列编辑态：在居中基础上限制只能键入/粘贴十进制数字（对应 WPF GridCellNumericEdit） -->
     <Style Selector="TextBox.numericEdit">
