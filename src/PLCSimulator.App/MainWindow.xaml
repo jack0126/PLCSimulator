@@ -8,7 +8,8 @@
         Background="{DynamicResource WindowBg}" TextOptions.TextFormattingMode="Ideal">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-        <Style x:Key="LogCheck" TargetType="CheckBox">
+        <!-- 继承 Controls.xaml 的自定义 CheckBox 模板（圆角、主题色），否则显式指定样式会退回系统默认白框 -->
+        <Style x:Key="LogCheck" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
             <Setter Property="Margin" Value="12,0,0,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
