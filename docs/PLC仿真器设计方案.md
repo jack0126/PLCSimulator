@@ -1,6 +1,6 @@
 # PLCSimulator · PLC 仿真器设计方案（C# / Avalonia）
 
-> 版本：v1.12（UI 框架迁移：WPF → Avalonia 双入口）　日期：2027-01-01　状态：v1.1.0 已实现（含 Avalonia 迁移）
+> 版本：v1.14（v1.1.1：字号三档规范与 Avalonia 视觉/主题修复）　日期：2027-01-01　状态：v1.1.1 已实现（含 Avalonia 迁移）
 
 ## 1. 产品定位
 
@@ -80,7 +80,7 @@
 | MCP | ModelContextProtocol.AspNetCore **1.4.2** | 官方 C# SDK；net8 必须锁 1.x（2.x 起仅支持 net10），运行需本机 ASP.NET Core 8 运行时 |
 | 序列化 | System.Text.Json + XML | 快照/设置持久化用 JSON；梯形图存取用 XML |
 | 串口 | System.IO.Ports 8.0.0 | 官方 NuGet 包 |
-| UI | Avalonia Fluent 主题 + Avalonia.Controls.DataGrid（主入口）；原生 WPF + DataGrid（遗留入口） | 极简风格，不引入第三方控件库；自定义样式对齐 WPF 视觉基线（字体/滚动条/ToolTip/控件尺寸）；Light/Dark 双主题资源字典双入口共用 |
+| UI | Avalonia Fluent 主题 + Avalonia.Controls.DataGrid（主入口）；原生 WPF + DataGrid（遗留入口） | 极简风格，不引入第三方控件库；自定义样式对齐 WPF 视觉基线（字体/滚动条/ToolTip/控件尺寸），字号统一三档规范（12 辅助 / 14 正文 / 16 标题）；Light/Dark 双主题资源字典双入口共用 |
 | 单元测试 | xUnit | 协议栈帧编解码 + socket 级 TCP 集成测试 |
 
 ## 4. 核心模块设计
@@ -348,7 +348,9 @@ UI 原则：
 - 顶部工具栏设置菜单：**导出/导入设置 zip**（settings.json + Ladders 目录）；导入前确认并强制重启生效，任一服务运行中或存在未保存梯形图修改时禁用
 - 底部日志区：通讯日志与 MCP 日志两张卡片切换，可暂停/清空/按方向过滤（RX/TX 着色区分），新日志自动滚动，可整体收起/展开（状态持久化）；Modbus 报文显示 hex，MQTT 报文显示 `MQTT RX/TX {topic} {JSON}` 文本，EtherNet/IP 报文显示 `EIP RX/TX {服务} {符号} {状态}` 文本
 - 状态栏固定紧凑高度，显示收发计数与 CRC 错误数；操作提示（锁定拒绝、启动失败原因等）靠右展示，超长截断为省略号并悬停显示全文，空提示自动隐藏
-- Light/Dark 双主题（ThemeManager 切换资源字典），主题下拉切换后立即落盘
+- Light/Dark 双主题（ThemeManager 切换资源字典），主题下拉切换后立即落盘；Avalonia 入口切换主题时同步 Fluent `RequestedThemeVariant`（按主题名 Light/Dark），修复系统深色模式下亮色主题的编辑框等未重模板控件取深色变体前景（白字白底不可见）的问题
+- 字号统一三档规范（WPF/Avalonia 双入口一致）：辅助文本 12 / 正文 14 / 标题 16——原 10/11→12、12/13→14、标题类 14→16 批量归并；16 号加粗用于点位编辑弹窗标题、MCP 页接入地址/小节标题、配置页卡片标题；例外保留 MessageDialog 图标字形 26 号，DataGrid 表头取 14；Avalonia 默认 14 经 App.axaml Window 样式命中派生窗，WPF 隐式样式不作用于派生窗、窗口根元素显式 FontSize=14
+- Avalonia 数据表格外观微调：DataGrid 禁用自身聚焦消除单元格焦点框、行内编辑框直角、二进制位列宽 95
 
 ## 5. 线程模型与性能
 
@@ -479,7 +481,7 @@ PLCSimulator/
 | Float32 默认字序 | **CDAB**（字节序 [C,D,A,B]，Modicon 字交换），文档与代码一律用字节序定义，不用风格别名 | ✅ 已定 |
 | 默认 TCP 端口 | 502（被占用时可改 1502，UI 支持端口 0 由系统分配并回显实际值） | ✅ 已定 |
 | 地址显示基 | **16 进制前缀记法**（3x 区显示 30001–3FFFF），固定 **1 基**（40001 风格），5 位补零，不提供 0 基切换 | ✅ 已定 |
-| 版本号 | v1.1.0（App 与 App.Avalonia 两应用 csproj `<Version>` 同步维护，标题栏展示 `PLCSimulator · v<版本> · 用户名`） | ✅ 已定 |
+| 版本号 | v1.1.1（App 与 App.Avalonia 两应用 csproj `<Version>` 同步维护，标题栏展示 `PLCSimulator · v<版本> · 用户名`） | ✅ 已定 |
 | UI 框架 | **Avalonia 12.1.2 为主入口**（net8.0，Fluent 主题 + DataGrid 控件包，自定义样式对齐 WPF 视觉基线），WPF 入口并行保留可回退；UI 无关逻辑抽取 `PLCSimulator.App.Shared` 双入口共用，UI 线程派发/主题应用经各入口 `Platform.Register()` 平台钩子接入 | ✅ 已定 |
 | 梯形图变量地址段 | 自定义变量保留段 `0xF000~0xFFFF`（每区 4096 点），引擎启动时按 集合列表顺序 → 声明顺序 自动分配，`$引用` 启动时回写真实地址 | ✅ 已定 |
 | 梯形图集合持久化 | **手动保存**：编辑仅标记未保存（列表项"保存"按钮/关窗三选提示），落盘仍为每集合一个 XML 原子替换 | ✅ 已定 |

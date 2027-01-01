@@ -9,7 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\PLCSimulator.App\Assets\app.ico</ApplicationIcon>
     <!-- 与 WPF 版保持一致，版本号升级仍由用户指示 -->
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Copyright>Copyright © jack0126, https://github.com/jack0126/PLCSimulator</Copyright>
     <RootNamespace>PLCSimulator.App</RootNamespace>
     <AssemblyName>PLCSimulator.App.Avalonia</AssemblyName>

@@ -1,5 +1,18 @@
 # PLCSimulator 版本记录
 
+## v1.1.1（2027-01-01）
+
+### 🔧 改进
+
+- 两版（WPF/Avalonia）字号统一三档规范：辅助文本 12 / 正文 14 / 标题 16（原 10/11→12、12/13→14、标题类 14→16，两版全部 xaml/axaml 约 200 处批量归并）；Avalonia 默认 14 经 App.axaml Window 样式命中派生窗，WPF 隐式样式不作用于派生窗、四个窗口根元素显式 FontSize=14；16 号加粗标题用于点位编辑弹窗标题、MCP 页接入地址/小节标题、配置页卡片标题；例外保留 MessageDialog 图标字形 26 号，DataGrid 表头随 12→14
+- Avalonia 数据表格外观微调：DataGrid 禁用自身聚焦消除单元格焦点框、行内编辑框改直角、二进制位列宽固定 95
+
+### 🐛 修复
+
+**Avalonia 切换主题未同步 Fluent 的 RequestedThemeVariant**
+
+- 系统深色模式下切换亮色主题时，编辑框等未重模板控件取深色变体前景（白字白底不可见）；Avalonia 平台钩子（`Platform.cs`）主题应用现按主题名同步 Light/Dark 变体，与 ThemeManager 资源字典切换保持一致
+
 ## v1.1.0（2027-01-01）
 
 ### ✨ 新功能
