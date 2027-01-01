@@ -6,7 +6,7 @@ public abstract class UiDispatcher
 {
     private static Func<UiDispatcher>? _factory;
 
-    /// <summary>平台实现在应用启动最早阶段注册工厂（每次 Capture 新建实例，与 WPF 版捕获当前 Dispatcher 的语义一致）。</summary>
+    /// <summary>平台实现在应用启动最早阶段注册工厂（两平台均返回单例：Dispatcher 为平台全局/生命周期单例，无需每次新建）。</summary>
     public static void Register(Func<UiDispatcher> factory) => _factory = factory;
 
     /// <summary>捕获派发服务对象；未注册平台实现时回退为就地执行并输出跟踪警告（注册缺失属启动接线错误，便于快速定位而非静默吞掉）。</summary>

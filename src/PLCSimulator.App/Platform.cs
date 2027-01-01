@@ -8,7 +8,8 @@ internal static class Platform
 {
     public static void Register()
     {
-        UiDispatcher.Register(() => new WpfUiDispatcher(Application.Current?.Dispatcher));
+        // Dispatcher 为应用生命周期单例：首次 Capture 时捕获一次后复用实例
+        UiDispatcher.Register(() => WpfUiDispatcher.Instance);
         ThemeManager.PlatformApply = ApplyTheme;
     }
 
@@ -37,9 +38,12 @@ internal static class Platform
     /// <summary>UI 线程派发（WPF 实现）：构造期捕获 Dispatcher，非 UI 线程排队派发，UI 线程就地执行。</summary>
     private sealed class WpfUiDispatcher : UiDispatcher
     {
+        /// <summary>静态初始化在首次访问（即首次 Capture）时执行，捕获时机与原每次新建的写法一致。</summary>
+        public static readonly WpfUiDispatcher Instance = new(Application.Current?.Dispatcher);
+
         private readonly Dispatcher? _dispatcher;
 
-        public WpfUiDispatcher(Dispatcher? dispatcher) => _dispatcher = dispatcher;
+        private WpfUiDispatcher(Dispatcher? dispatcher) => _dispatcher = dispatcher;
 
         public override void Post(Action action)
         {

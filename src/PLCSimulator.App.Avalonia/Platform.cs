@@ -13,8 +13,8 @@ internal static class Platform
 
     public static void Register()
     {
-        // Avalonia 的 UIThread 为全局静态，无需捕获
-        UiDispatcher.Register(() => new AvaUiDispatcher());
+        // Avalonia 的 UIThread 为全局静态，派发器无状态，单例复用即可（无需每次 Capture 新建）
+        UiDispatcher.Register(() => AvaUiDispatcher.Instance);
         ThemeManager.PlatformApply = ApplyTheme;
     }
 
@@ -37,6 +37,9 @@ internal static class Platform
     /// <summary>UI 线程派发（Avalonia 实现）：语义与 WPF 版一致（非 UI 线程排队派发，UI 线程就地执行）。</summary>
     private sealed class AvaUiDispatcher : UiDispatcher
     {
+        /// <summary>无状态，全局复用一个实例。</summary>
+        public static readonly AvaUiDispatcher Instance = new();
+
         public override void Post(Action action)
         {
             if (!Dispatcher.UIThread.CheckAccess()) Dispatcher.UIThread.Post(action);
