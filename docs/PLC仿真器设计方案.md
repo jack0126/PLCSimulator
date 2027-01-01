@@ -1,6 +1,6 @@
-# PLCSimulator · PLC 仿真器设计方案（C# / WPF）
+# PLCSimulator · PLC 仿真器设计方案（C# / Avalonia）
 
-> 版本：v1.11（梯形图新增位运算线圈 and/or/xor）　日期：2026-12-30　状态：v1.0.6 已实现
+> 版本：v1.12（UI 框架迁移：WPF → Avalonia 双入口）　日期：2027-01-01　状态：v1.1.0 已实现（含 Avalonia 迁移）
 
 ## 1. 产品定位
 
@@ -55,7 +55,7 @@
                         └──────────────────▲──────────────────────┘
                                            │ 监视 / 控制
                         ┌──────────────────┴──────────────────────┐
-                        │            WPF 前端（MVVM）              │
+                        │         Avalonia 前端（MVVM）           │
                         │ 面板 四区表格 梯形图编辑 MCP页 报文日志    │
                         └─────────────────────────────────────────┘
 ```
@@ -63,15 +63,15 @@
 关键设计原则：
 
 - **数据区是唯一状态源**：通信服务、梯形图引擎、UI、MCP 工具四方围绕它读写，彼此完全解耦
-- **Core 与 UI 严格分离**：`PLCSimulator.Core` 为纯逻辑库（net8.0，仅依赖 System.IO.Ports，零 UI 依赖），协议栈可被控制台程序复用；`PLCSimulator.App` 为 net8.0-windows WPF 前端（另通过包传递引用 ASP.NET Core 框架承载 MCP 服务）
-- **ViewModel 层零 WPF 依赖**：MessageBox/文件对话框/编辑窗口全部经委托或 `IDialogService` 注入，每个页面有独立 ViewModel
+- **Core 与 UI 严格分离**：`PLCSimulator.Core` 为纯逻辑库（net8.0，仅依赖 System.IO.Ports，零 UI 依赖），协议栈可被控制台程序复用；UI 层再分三块——`PLCSimulator.App.Shared`（net8.0：ViewModels、MCP 服务、设置/梯形图存取等 UI 无关逻辑）、`PLCSimulator.App.Avalonia`（net8.0，Avalonia 12.1.2 主入口）与 `PLCSimulator.App`（net8.0-windows，WPF 遗留并行入口），双应用工程引用同一份共享代码（另经包传递引用 ASP.NET Core 框架承载 MCP 服务）
+- **ViewModel 层零 UI 框架依赖**（置于 App.Shared，双入口复用）：MessageBox/文件对话框/编辑窗口全部经委托或 `IDialogService` 注入，UI 线程派发经 `UiDispatcher` 抽象（各入口启动最早阶段 `Platform.Register()` 注册平台实现），每个页面有独立 ViewModel
 - 主数据通路：上位机 → Modbus 服务 → 数据区（绿色焦点链路）
 
 ## 3. 技术选型
 
 | 项目 | 选型 | 理由 |
 |---|---|---|
-| 运行时 | .NET 8 (LTS) + WPF | 长期支持，Win10/11 原生 |
+| 运行时 | .NET 8 (LTS) + Avalonia 12.1.2 | 长期支持；Avalonia 跨平台，当前验证与发布以 Windows 为主（WPF 遗留入口并行保留） |
 | MVVM | CommunityToolkit.Mvvm 8.4.2 | 源代码生成器，`[ObservableProperty]` 省去样板代码 |
 | Modbus 协议栈 | **自研**（约 500 行） | TCP/RTU 报文格式简单；NModbus4 等开源库已停止维护，自研可控且无依赖风险 |
 | MQTT 客户端 | MQTTnet **4.3.7.1207**（Core 传递引用） | 事实标准的 .NET MQTT 库（MIT）；锁 4.x——5.x API 大改且托管客户端拆分到扩展包，4.3.7 原生客户端 + 事件重连已满足 |
@@ -80,7 +80,7 @@
 | MCP | ModelContextProtocol.AspNetCore **1.4.2** | 官方 C# SDK；net8 必须锁 1.x（2.x 起仅支持 net10），运行需本机 ASP.NET Core 8 运行时 |
 | 序列化 | System.Text.Json + XML | 快照/设置持久化用 JSON；梯形图存取用 XML |
 | 串口 | System.IO.Ports 8.0.0 | 官方 NuGet 包 |
-| UI | 原生 WPF + DataGrid（行虚拟化 Recycling） | 极简风格，不引入控件库；Light/Dark 双主题资源字典 |
+| UI | Avalonia Fluent 主题 + Avalonia.Controls.DataGrid（主入口）；原生 WPF + DataGrid（遗留入口） | 极简风格，不引入第三方控件库；自定义样式对齐 WPF 视觉基线（字体/滚动条/ToolTip/控件尺寸）；Light/Dark 双主题资源字典双入口共用 |
 | 单元测试 | xUnit | 协议栈帧编解码 + socket 级 TCP 集成测试 |
 
 ## 4. 核心模块设计
@@ -299,10 +299,10 @@ public sealed class PlcDataStore
 
 内置 Model Context Protocol 服务器，让大模型客户端直接读写面板可见点位：
 
-- **实现**：ModelContextProtocol.AspNetCore 1.4.2（Streamable HTTP）；WPF 进程内 Kestrel 承载，`SemaphoreSlim` 防并发启停
+- **实现**：ModelContextProtocol.AspNetCore 1.4.2（Streamable HTTP）；应用进程内 Kestrel 承载（WPF/Avalonia 双入口共用 App.Shared 的 `McpServiceHost`），`SemaphoreSlim` 防并发启停
 - **端点**：端口固定 8765；监听地址随"仅本机"勾选（勾选 `127.0.0.1`，取消 `0.0.0.0` 局域网可接入）；`/mcp` 与根路径 `/` 同时映射（兼容只填 `host:port` 的客户端），另开 `/sse` 兼容旧版 HTTP+SSE 传输（会话模式 + `EnableLegacySse=true`：标准 Streamable HTTP 客户端连 `/mcp` 握手，旧版客户端 GET `/sse` 建 SSE 流后 POST `/message`）
 - **生命周期**：与 RTU/梯形图一致——随主工具栏"启动/停止"联动；配置页"启用 MCP 服务"复选框（`McpEnabled`，默认关）控制是否随启动拉起，运行中勾选/取消立即启停；"仅本机"（默认开）运行中修改立即重启生效；MCP 页不设启停按钮，仅显示状态胶囊/接入地址/说明；启动失败仅提示不阻断 TCP（与 RTU 同语义）
-- **工具集 `PlcPanelTools`**：只开放面板可见点位——X/IR 只读、Y/HR 可读写；`list_panel_points` / `read_x` / `read_y` / `write_y` / `read_ir` / `read_hr` / `write_hr`；地址仅面板记法（区端口名与点位数取 MCP 服务启动时捕获的 `CommPointAreas` 快照，经 `TargetRef.TryParse` 候选重载解析，**仅快照端口名可寻址、无规范名兜底**，改名/调数需重启 MCP 服务生效），端口说明不参与寻址、仅在 `list_panel_points` 与读写结果中随点位展示（如 `Y00(照明灯开关)`），供调用方把业务意图映射到地址；写入检查梯形图锁定（`IsLocked`），拒绝时返回文本错误——**全链路错误文本返回、不抛异常**；端口说明等面板元数据经 `Dispatcher.Invoke` 切 UI 线程读取避免集合竞态
+- **工具集 `PlcPanelTools`**：只开放面板可见点位——X/IR 只读、Y/HR 可读写；`list_panel_points` / `read_x` / `read_y` / `write_y` / `read_ir` / `read_hr` / `write_hr`；地址仅面板记法（区端口名与点位数取 MCP 服务启动时捕获的 `CommPointAreas` 快照，经 `TargetRef.TryParse` 候选重载解析，**仅快照端口名可寻址、无规范名兜底**，改名/调数需重启 MCP 服务生效），端口说明不参与寻址、仅在 `list_panel_points` 与读写结果中随点位展示（如 `Y00(照明灯开关)`），供调用方把业务意图映射到地址；写入检查梯形图锁定（`IsLocked`），拒绝时返回文本错误——**全链路错误文本返回、不抛异常**；端口说明等面板元数据经 `UiDispatcher` 切 UI 线程读取避免集合竞态
 - **日志**：`McpLogService` 统一收集「服务」（启停）/「连接」（会话建立/关闭、SSE 流建立/断开）/「调用」（每个工具的调用与返回）三类日志，展示于底部日志区 MCP 卡片
 - **演示客户端**：`McpChatDemo` 演示「大模型 → MCP 工具 → PLC 点位」完整链路（MCP 客户端 + OpenAI 兼容 API）；`OpcUaDemo`（浏览/监视/单点读写，经 AccessLevel 判可写）、`EtherNetIPDemo`（显式消息读写/ListIdentity 发现/监视）、`MqttDemo`（遥测订阅/读写/独立拉起内置 broker）分别演示三个协议通道；四者均已挂入 `PLCSimulator.slnx`，协议类 Demo 带 `check` 子命令全自动验证
 
@@ -342,7 +342,7 @@ UI 原则：
 
 - 功能按钮带图标（Segoe MDL2 Assets）+ 文字（仅纯图标辨识度不足）
 - **六个功能 Tab 均为独立 UserControl + 独立 ViewModel**（DataContext 由主窗口注入）；顶部工具栏、四区分页栏、二进制位行组件同样独立成 View
-- **配置对话框**（SettingsWindow，卡片式）：**通讯方式**（下拉五选一互斥：Modbus-TCP/Modbus-RTU/MQTT/OPC-UA/EtherNet-IP，仅所选协议卡片显示，运行中锁定）、Modbus-TCP 服务（端口、仅本机）、Modbus-RTU 串口设置（端口下拉/刷新、波特率、数据位、校验位、停止位）、MQTT 通道（内置 broker 启用/监听端口/仅本机 + 外部 broker 地址/端口、客户端 ID、topic 前缀、发布间隔、用户名/密码，附约定说明；启用内置时外部地址/端口禁用保留原值）、OPC-UA 服务（监听端口、仅本机，附接入地址空间说明）、EtherNet-IP 服务（监听端口、仅本机，附符号寻址说明）、梯形图（启用开关）、MCP 服务（启用开关、仅本机）、显示设置（浮点字序）、面板点位（X/Y/IR/HR 点数 1~256 自动生效 + 各区名称前缀 1~4 位大写字母、失焦生效、四区互斥且保留他区默认名，附记法预览列）；五协议卡片不再有独立启用勾选框（由通讯方式派生）；连接类参数任一通道运行中置灰；**主题切换在顶部工具栏下拉**（不在配置页）
+- **配置对话框**（SettingsWindow，卡片式）：**通讯方式**（下拉五选一互斥：Modbus-TCP/Modbus-RTU/MQTT/OPC-UA/EtherNet-IP，仅所选协议卡片显示，运行中锁定）、Modbus-TCP 服务（端口、仅本机）、Modbus-RTU 串口设置（端口下拉/刷新、波特率、数据位、校验位、停止位）、MQTT 通道（内置 broker 启用/监听端口/仅本机 + 外部 broker 地址/端口、客户端 ID、topic 前缀、发布间隔、用户名/密码，附约定说明；启用内置时外部地址/端口禁用保留原值）、OPC-UA 服务（监听端口、仅本机，附接入地址空间说明）、EtherNet-IP 服务（监听端口、仅本机，附符号寻址说明）、面板点位（X/Y/IR/HR 点数 1~256 失焦提交生效 + 各区名称前缀 1~4 位大写字母、失焦生效、四区互斥且保留他区默认名，附记法预览列）、梯形图（启用开关）、MCP 服务（启用开关、仅本机）、显示设置（浮点字序）；五协议卡片不再有独立启用勾选框（由通讯方式派生）；连接类参数任一通道运行中置灰；**主题切换在顶部工具栏下拉**（不在配置页）
 - 寄存器表格支持行内编辑（附加属性跟踪编辑态，编辑中的行轮询暂停覆盖）；二进制列逐位点击切换；引擎锁定的地址拒绝写入并回显；数值框统一输入过滤
 - 面板页 X 点为实心圆（红=无信号/绿=有信号）、Y 点为空心圆环，点击翻转；点位标签与端子文字前缀取 `Notation` 当前端口名（可在配置页自定义，解析规范名恒可用）；端口说明经双击弹出的端口编辑对话框编辑并自动持久化（X/Y 双击说明框——通断值与说明一并修改，说明框本体只读、悬停提示可编辑；IR/HR 双击热区仅数值框——数值与说明一并修改；任一服务运行中锁定编辑），仅用于标识端口用途、不参与 MCP 寻址；默认点数 X/Y 12、IR/HR 8；页内"复位"按钮一键清零四区数据（确认框，引擎运行中提示地址会被扫描回写）；"独立窗口"按钮把面板整体迁移到独立窗口（同一实例，状态与绑定不丢，便于调试），关闭独立窗口后自动迁回面板 Tab，弹出期间 Tab 显示占位提示，主窗口关闭时联动关闭
 - 顶部工具栏设置菜单：**导出/导入设置 zip**（settings.json + Ladders 目录）；导入前确认并强制重启生效，任一服务运行中或存在未保存梯形图修改时禁用
@@ -365,7 +365,7 @@ UI 原则：
 - **数据区单锁保护**：单次读写微秒级，无竞争瓶颈
 - **表格规模可控**：数据区固定 65536 点，但四区表格为**分页显示**（每区分页栏 AreaPageBar：起始地址 + 每页行数可调，默认 16 行、最大全区，"上一页/下一页/跳转"滑窗 + 页码回显），只按当前页建行 ViewModel；配合 `VirtualizingPanel.VirtualizationMode="Recycling"` 行虚拟化
 - **报文日志双层缓冲**：Core 侧环形缓冲（1000 条，累计计数单调递增支撑增量拉取）+ UI 侧 ObservableCollection（上限 2000 行），高频通信时 UI 不洪泛，日志面板可暂停
-- **UI/后台解耦**：ViewModel 层零 WPF 依赖，对话框与文件选择经 `IDialogService` / 委托注入
+- **UI/后台解耦**：ViewModel 层零 UI 框架依赖（App.Shared 共享），对话框与文件选择经 `IDialogService` / 委托注入，UI 线程派发经 `UiDispatcher` 抽象
 
 ## 6. 工程结构
 
@@ -374,7 +374,8 @@ PLCSimulator/
 ├─ PLCSimulator.slnx
 ├─ README.md                       # 使用指南（地址约定 / MCP 接入 / 模拟量仿真 / 等效实现）
 ├─ docs/
-│  └─ PLC仿真器设计方案.md
+│  ├─ PLC仿真器设计方案.md
+│  └─ 梯形图使用说明.md          # 梯形图功能使用说明
 ├─ src/
 │  ├─ PLCSimulator.Core/           # 纯逻辑库，net8.0，零 UI 依赖
 │  │  ├─ Data/
@@ -414,33 +415,38 @@ PLCSimulator/
 │  │  │  ├─ LadderKinds.cs         # 元件类型文本↔枚举唯一映射（单一事实源）
 │  │  │  └─ LadderXml.cs           # 梯形图 XML 存取与逐条校验（含 <Variable> 声明与 $引用）
 │  │  └─ Logging/TrafficLog.cs     # 报文日志环形缓冲
-│  └─ PLCSimulator.App/            # WPF 前端（net8.0-windows）
-│     ├─ Mcp/                      # McpServiceHost（Kestrel 承载）/ PlcPanelTools（工具集）/
-│     │                            # McpLogService（服务/连接/调用日志）
-│     ├─ ViewModels/               # MainWindow / Toolbar / ModbusTcp / Rtu / Mqtt / OpcUa / Enip / CommLog / McpLog / Mcp /
-│     │                            # Panel / RegisterArea(抽象基类)+四区子类 /
-│     │                            # Ladder(VM/集合/梯级/单元格/变量/编辑模型) /
-│     │                            # PointEdit / BinaryBits / IDialogService、ICommChannelViewModel 等接口
-│     ├─ Views/                    # ToolbarView / PanelView / LadderView / McpView /
-│     │                            # CoilsView / DiscreteInputsView / InputRegistersView /
-│     │                            # HoldingRegistersView / AreaPageBar / BitEditRow /
-│     │                            # CommLogView / McpLogView / SettingsWindow /
-│     │                            # PointEditWindow / LadderCellEditWindow /
-│     │                            # NumericTextInputFilter（数值输入过滤附加属性）/
-│     │                            # DialogService（IDialogService 的 WPF 实现）
-│     ├─ Behaviors/                # DataGridEditBehavior（编辑态跟踪）/
-│     │                            # LadderCellDragBehavior（元件拖拽移动）/
-│     │                            # RungDragReorderBehavior（梯级拖拽排序）
+│  ├─ PLCSimulator.App.Shared/     # 共享前端库（net8.0，WPF/Avalonia 双入口引用，RootNamespace=PLCSimulator.App）
+│  │  ├─ Mcp/                      # McpServiceHost（Kestrel 承载）/ PlcPanelTools（工具集）/
+│  │  │                            # McpLogService（服务/连接/调用日志）
+│  │  ├─ ViewModels/               # MainWindow / Toolbar / ModbusTcp / Rtu / Mqtt / OpcUa / Enip / CommLog / McpLog / Mcp /
+│  │  │                            # Panel / RegisterArea(抽象基类)+四区子类 /
+│  │  │                            # Ladder(VM/集合/梯级/单元格/变量/编辑模型，按职责拆 partial) /
+│  │  │                            # PointEdit / BinaryBits / IDialogService、ICommChannelViewModel 等接口（零 UI 框架依赖）
+│  │  ├─ UiDispatcher.cs           # UI 线程派发抽象（平台钩子注册实现，单例复用）
+│  │  ├─ ThemeManager.cs           # 主题切换（Light/Dark，随 settings.json 持久化，含 PlatformApply 平台钩子）
+│  │  ├─ SettingsStore.cs          # settings.json 读写 + 设置导入/导出 zip（暂存目录下次启动整体替换）
+│  │  └─ LadderStore.cs            # 梯形图集合文件存取（Ladders\ 目录，原子替换）
+│  ├─ PLCSimulator.App.Avalonia/   # Avalonia 前端（net8.0，主入口，Avalonia 12.1.2 Fluent + DataGrid）
+│  │  ├─ Program.cs / App.axaml    # 入口（启动最早阶段 Platform.Register）/ 应用资源与全局字体
+│  │  ├─ Platform.cs               # 平台钩子：注册 UiDispatcher 工厂与 ThemeManager.PlatformApply
+│  │  ├─ Views/                    # 各页面 View（.axaml）/ DialogService（IDialogService 实现，含嵌套模态泵）/
+│  │  │                            # MessageDialog / NumericTextInputFilter（数值输入过滤附加属性）等
+│  │  ├─ Behaviors/                # DataGridEditBehavior（编辑态跟踪）/ LadderCellDragBehavior（元件拖拽移动）/
+│  │  │                            # RungDragReorderBehavior（梯级拖拽排序）/ DoubleClickBehavior 等
+│  │  ├─ Converters/               # 值转换器（字符串相等/数值桥接等）
+│  │  └─ Themes/                   # Controls.axaml 全局样式 + Light/Dark 主题资源字典
+│  └─ PLCSimulator.App/            # WPF 前端（net8.0-windows，遗留并行入口，可随时回退比对）
+│     ├─ Platform.cs               # WPF 平台钩子（捕获 Application.Current.Dispatcher / 主题字典替换）
+│     ├─ Views/                    # 对应 WPF 页面（XAML）与 DialogService（IDialogService 的 WPF 实现）
+│     ├─ Behaviors/                # 对应 WPF 拖拽/编辑行为
 │     ├─ Themes/                   # Controls.xaml（全局样式）+ LightTheme.xaml / DarkTheme.xaml
-│     ├─ ThemeManager.cs           # 主题切换（Light/Dark，随 settings.json 持久化）
-│     ├─ SettingsStore.cs          # settings.json 读写 + 设置导入/导出 zip（暂存目录下次启动整体替换）
-│     ├─ LadderStore.cs            # 梯形图集合文件存取（Ladders\ 目录，原子替换）
 │     └─ MainWindow.xaml           # 主布局（工具栏 + 七个 Tab + 日志区 + 状态栏）
 ├─ McpChatDemo/                    # 控制台 Demo：MCP 客户端 + OpenAI 兼容大模型
 ├─ OpcUaDemo/                      # 控制台 Demo：OPC UA 客户端（浏览/监视/读写/check）
 ├─ EtherNetIPDemo/                 # 控制台 Demo：EtherNet/IP 显式消息客户端（读写/发现/check）
 ├─ MqttDemo/                       # 控制台 Demo：MQTT 订阅/读写/独立内置 broker（check）
-├─ PLCSimulator-v<版本>-win-x64.zip # dotnet publish 后由 PostBuild 自动打包（PublishAppBuildEvent.bat，需 7z）
+├─ PublishAppBuildEvent.bat        # 仓库根发布打包脚本（PostBuild 调用，需 7z）：WPF → PLCSimulator-v<版本>-win-x64.zip；
+│                                  # Avalonia → PLCSimulator-avalonia-v<版本>.zip（keep-runtimes 保留跨平台 runtimes、no-arch 去架构后缀）
 └─ tests/
    └─ PLCSimulator.Core.Tests/     # xUnit：Crc16 / Frames / RequestHandler / Rtu /
                                    #        Snapshot / FloatCodec / PlcDataStore / Notation（规范名/别名解析）/
@@ -463,6 +469,7 @@ PLCSimulator/
 | M5 梯形图 | 表格化 LD 编辑器 + 基础位逻辑扫描引擎（含比较/边沿/取反/或触点、赋值/运算线圈、具名集合） | 置位/复位梯级运行中，上位机读到线圈按逻辑翻转，导通路径实时高亮 | ✅ 已完成 |
 | M6 MCP 服务 | Streamable HTTP + 旧版 SSE 兼容、面板工具集、调用日志、McpChatDemo | 大模型客户端经 MCP 成功读写面板点位，联调链路可演示 | ✅ 已完成 |
 | M7 v1.0 收尾 | 梯形图自定义变量（$引用 + 0xF000 自动分配）、拖拽编辑（梯级排序/元件移动）、集合手动保存、设置导入/导出 zip、面板复位按钮、发布打包脚本 | 变量 $引用启动后按分配地址参与扫描；导入 zip 重启后配置整体替换；publish 自动产出带版本号 zip | ✅ 已完成 |
+| M8 UI 迁移 | WPF → Avalonia 12 主入口切换、App.Shared 共享层抽取、双入口发布链路、逐页视觉零差异对齐 | 各页面截图与 WPF 基线零差异，双入口均可构建发布，功能行为一致 | ✅ 已完成 |
 | M8 多协议通道 | 通讯通道模块化（ICommChannel）+ MQTT / OPC UA / EtherNet-IP 三通道 + MQTT 内置 broker + 通讯方式五选一 + 端口名别名模型 + 四个协议 Demo 客户端 | 各通道经对应协议客户端端到端验证（读写/只读拒绝/发现/订阅），Demo `check` 子命令全自动通过 | ✅ 已完成 |
 
 ## 8. 已定决策
@@ -472,7 +479,8 @@ PLCSimulator/
 | Float32 默认字序 | **CDAB**（字节序 [C,D,A,B]，Modicon 字交换），文档与代码一律用字节序定义，不用风格别名 | ✅ 已定 |
 | 默认 TCP 端口 | 502（被占用时可改 1502，UI 支持端口 0 由系统分配并回显实际值） | ✅ 已定 |
 | 地址显示基 | **16 进制前缀记法**（3x 区显示 30001–3FFFF），固定 **1 基**（40001 风格），5 位补零，不提供 0 基切换 | ✅ 已定 |
-| 版本号 | v1.0.6（唯一来源 App csproj `<Version>`，标题栏展示 `PLCSimulator · v<版本> · 用户名`） | ✅ 已定 |
+| 版本号 | v1.1.0（App 与 App.Avalonia 两应用 csproj `<Version>` 同步维护，标题栏展示 `PLCSimulator · v<版本> · 用户名`） | ✅ 已定 |
+| UI 框架 | **Avalonia 12.1.2 为主入口**（net8.0，Fluent 主题 + DataGrid 控件包，自定义样式对齐 WPF 视觉基线），WPF 入口并行保留可回退；UI 无关逻辑抽取 `PLCSimulator.App.Shared` 双入口共用，UI 线程派发/主题应用经各入口 `Platform.Register()` 平台钩子接入 | ✅ 已定 |
 | 梯形图变量地址段 | 自定义变量保留段 `0xF000~0xFFFF`（每区 4096 点），引擎启动时按 集合列表顺序 → 声明顺序 自动分配，`$引用` 启动时回写真实地址 | ✅ 已定 |
 | 梯形图集合持久化 | **手动保存**：编辑仅标记未保存（列表项"保存"按钮/关窗三选提示），落盘仍为每集合一个 XML 原子替换 | ✅ 已定 |
 | 梯形图形态 | **表格化编辑器 + 基础位逻辑**（串联触点、线圈/置位/复位，50ms 扫描）；并联支路经跨梯级**并联连线**（Wire 竖线）或 or 触点实现；定时器/计数器、数据传送不设专用元件，可经 add+cmp、mov 等效实现 | ✅ 已定 |

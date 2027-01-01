@@ -2,7 +2,7 @@
 
 > 面向**上位机联调**的桌面级虚拟 PLC：在无真实硬件的环境下，为 HMI、组态软件、SCADA 或自研上位机程序提供一个可读写的 Modbus 从站设备，并内置梯形图引擎、面板模拟与 MCP 服务，可供大模型直接读写点位。
 
-基于 **.NET 8 + WPF（MVVM）**，Modbus 协议栈自研、零外部协议依赖。
+基于 **.NET 8 + Avalonia 12（MVVM）**（WPF 遗留入口并行保留），Modbus 协议栈自研、零外部协议依赖。
 
 ## ✨ 核心能力
 
@@ -41,7 +41,7 @@
 
 ### 环境要求
 
-- .NET 8 SDK（Windows，WPF 需要）
+- .NET 8 SDK（Windows；Avalonia 入口本身跨平台，当前验证与发布以 Windows 为主）
 
 ### 构建与运行
 
@@ -143,10 +143,10 @@ dotnet run --project McpChatDemo
                                              ▲
                      梯形图引擎 / 手动编辑 ───┘
                                              ▲
-                     WPF 前端（MVVM）────────┘   MCP 服务 ──▶ 大模型客户端
+                     Avalonia 前端（MVVM）───┘   MCP 服务 ──▶ 大模型客户端
 ```
 
-- **Core 与 UI 严格分离**：`PLCSimulator.Core` 为纯逻辑库（net8.0，仅依赖 System.IO.Ports），协议栈可被控制台程序复用；`PLCSimulator.App` 为 net8.0-windows WPF 前端
+- **Core 与 UI 严格分离**：`PLCSimulator.Core` 为纯逻辑库（net8.0，仅依赖 System.IO.Ports），协议栈可被控制台程序复用；UI 层再分三块——`PLCSimulator.App.Shared`（ViewModels / MCP / 设置与梯形图存取等 UI 无关逻辑，net8.0）、`PLCSimulator.App.Avalonia`（Avalonia 主入口，net8.0）与 `PLCSimulator.App`（WPF 遗留入口，net8.0-windows），双应用工程共用同一份共享代码
 - 通信服务、梯形图引擎、UI、MCP 工具四方全部围绕 `PlcDataStore` 读写，彼此解耦
 
 ### 项目结构
@@ -163,13 +163,20 @@ PLCSimulator.slnx
 │   │   ├── Enip/                   # EtherNet/IP 通道（自研封装层 + CIP 显式消息）
 │   │   ├── Ladder/                 # 梯形图引擎、程序模型、自定义变量、XML 存取
 │   │   └── Logging/                # TrafficLog 报文日志
-│   └── PLCSimulator.App/           # WPF 前端（net8.0-windows，MVVM）
-│       ├── Mcp/                    # MCP 服务主机、面板工具、调用日志
-│       ├── ViewModels/             # 四区/梯形图/面板/各通讯通道/通讯日志/MCP 等 VM
-│       ├── Views/                  # 对应页面与对话框
-│       ├── Behaviors/              # 表格编辑态跟踪、梯级拖拽排序、元件拖拽移动
-│       ├── SettingsStore.cs        # settings.json 读写 + 设置导入/导出 zip
-│       ├── LadderStore.cs          # 梯形图集合文件存取（%AppData%\PLCSimulator\Ladders）
+│   ├── PLCSimulator.App.Shared/    # 共享前端库（net8.0，WPF/Avalonia 双入口引用）
+│   │   ├── Mcp/                    # MCP 服务主机、面板工具、调用日志
+│   │   ├── ViewModels/             # 四区/梯形图/面板/各通讯通道/通讯日志/MCP 等 VM（零 UI 框架依赖）
+│   │   ├── SettingsStore.cs        # settings.json 读写 + 设置导入/导出 zip
+│   │   ├── LadderStore.cs          # 梯形图集合文件存取（%AppData%\PLCSimulator\Ladders）
+│   │   └── UiDispatcher.cs         # UI 线程派发抽象 + ThemeManager 主题平台钩子
+│   ├── PLCSimulator.App.Avalonia/  # Avalonia 前端（net8.0，主入口）
+│   │   ├── Views/                  # 对应页面与对话框（.axaml，含 DialogService 模态泵）
+│   │   ├── Behaviors/              # 表格编辑态跟踪、梯级拖拽排序、元件拖拽移动等附加行为
+│   │   ├── Themes/                 # Controls.axaml 全局样式 + Light/Dark 主题字典
+│   │   └── Platform.cs             # 平台钩子注册（UiDispatcher / ThemeManager）
+│   └── PLCSimulator.App/           # WPF 遗留前端（net8.0-windows，并行回退入口）
+│       ├── Views/                  # 对应 WPF 页面与对话框（XAML）
+│       ├── Behaviors/              # 对应 WPF 拖拽/编辑行为
 │       └── Themes/                 # 主题样式
 ├── tests/
 │   └── PLCSimulator.Core.Tests/    # xUnit 单元测试（含 socket 级 TCP 集成测试）
@@ -187,7 +194,7 @@ PLCSimulator.slnx
 
 | 项目 | 选型 |
 |---|---|
-| 运行时 | .NET 8 (LTS) + WPF |
+| 运行时 | .NET 8 (LTS) + Avalonia 12.1.2（主入口）+ WPF（遗留入口） |
 | MVVM | CommunityToolkit.Mvvm |
 | Modbus 协议栈 | 自研（TCP/RTU，约 500 行，无外部依赖） |
 | MQTT 客户端 | MQTTnet 4.x |
@@ -210,7 +217,7 @@ PLCSimulator.slnx
 
 ## 📖 文档
 
-详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.11，对应实现 v1.0.6，含梯形图位运算线圈等变更）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
+详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.12，对应实现 v1.1.0，含 Avalonia UI 迁移变更）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
 
 ## 📄 许可证
 

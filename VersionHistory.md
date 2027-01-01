@@ -1,5 +1,22 @@
 # PLCSimulator 版本记录
 
+## v1.1.0（2027-01-01）
+
+### ✨ 新功能
+
+**UI 框架迁移：WPF → Avalonia（Avalonia 为主入口，WPF 保留并行回退）**
+
+- 新增 `src/PLCSimulator.App.Avalonia` 工程（.NET 8 + Avalonia 12.1.2）并切换为主入口；原 WPF 工程保留为遗留入口，可随时回退比对
+- 抽取共享前端库 `src/PLCSimulator.App.Shared`：ViewModels、MCP 服务、设置/梯形图存取、ThemeManager 双入口零重复复用，ViewModel 层零 UI 框架依赖；UI 线程派发与主题应用经各入口 `Platform.Register()` 平台钩子接入
+- 全部页面逐页移植并截图验证与 WPF 基线零差异，拖拽、面板弹出独立窗口等交互等价保留（已知差异清单见设计文档）
+
+### 🔧 改进
+
+- 发布打包脚本迁移至仓库根改名 `PublishAppBuildEvent.bat`，新增 `keep-runtimes` / `no-arch` 开关：Avalonia 产物 `PLCSimulator-avalonia-v<版本>.zip` 保留跨平台 runtimes、去架构后缀，WPF 产物命名与行为不变
+- 配置页「面板点位」卡片移至「梯形图」上方；四个区点位数量输入框改为失焦提交（WPF/Avalonia 双侧同步）
+- `UiDispatcher` 平台派发器改单例复用（顺带修复 WPF 版 MCP 请求线程构造 PlcPanelTools 时 Dispatcher 为 null 的退化）
+- WPF 侧视觉回归对齐：面板滑块按钮宽度 20 + SnapsToDevicePixels 消亚像素模糊，日志区复选框退回系统默认样式
+
 ## v1.0.6（2026-12-31）
 
 ### 🐛 修复
