@@ -1,0 +1,353 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:PLCSimulator.App.Behaviors"
+             x:Class="PLCSimulator.App.Views.PanelView"
+             x:CompileBindings="False">
+    <UserControl.Styles>
+        <!-- 寄存器数值显示框（双击编辑热区）：悬停时边框变亮（对应 WPF ValueBoxEditable） -->
+        <Style Selector="Border.valueBox">
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        </Style>
+        <Style Selector="Border.valueBox:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
+        </Style>
+        <!-- 指示灯按钮：无边框透明（对应 WPF LedButton，沿用全局按钮模板的悬停反馈） -->
+        <Style Selector="Button.led">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="6,0"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <!-- IR/HR 行末的滑块触发按钮：小方框 + 滑块图标，悬停高亮描边（对应 WPF SliderTriggerButton） -->
+        <Style Selector="Button.sliderTrigger">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Width" Value="20"/>
+            <Setter Property="Height" Value="20"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Margin" Value="6,0,0,0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="STBd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="4">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.sliderTrigger:pointerover /template/ Border#STBd">
+            <Setter Property="Background" Value="{DynamicResource ValueBoxBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        </Style>
+        <!-- 接线端子圆点（对应 WPF x:Array Dots 的 ItemsControl 装饰行） -->
+        <Style Selector="Ellipse.termDot">
+            <Setter Property="Width" Value="9"/>
+            <Setter Property="Height" Value="9"/>
+            <Setter Property="Fill" Value="{DynamicResource DotFill}"/>
+            <Setter Property="Margin" Value="4,9"/>
+        </Style>
+        <!-- 面板运行状态点 -->
+        <Style Selector="Ellipse.panelDot">
+            <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+        </Style>
+        <Style Selector="Ellipse.panelDot.run">
+            <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+        </Style>
+        <!-- 竖向滑块：圆角轨道 + 已调节段（下方）主题色填充 + 胶囊形滑块（对应 WPF VerticalValueSlider） -->
+        <Style Selector="Slider.vSlider">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid>
+                        <Border Width="10" CornerRadius="3" BorderThickness="2"
+                                BorderBrush="{DynamicResource Line}" Background="{DynamicResource LineSoft}"
+                                HorizontalAlignment="Center"/>
+                        <Track Name="PART_Track" Orientation="Vertical" HorizontalAlignment="Center"
+                               IsDirectionReversed="{TemplateBinding IsDirectionReversed}"
+                               Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value, Mode=TwoWay}">
+                            <Track.DecreaseButton>
+                                <RepeatButton Name="PART_DecreaseButton" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Width="26" Background="Transparent">
+                                                <Border Width="10" CornerRadius="3" Background="{DynamicResource Accent}"
+                                                        HorizontalAlignment="Center"/>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.DecreaseButton>
+                            <Track.IncreaseButton>
+                                <RepeatButton Name="PART_IncreaseButton" Focusable="False">
+                                    <RepeatButton.Template>
+                                        <ControlTemplate>
+                                            <Border Width="26" Background="Transparent"/>
+                                        </ControlTemplate>
+                                    </RepeatButton.Template>
+                                </RepeatButton>
+                            </Track.IncreaseButton>
+                            <Thumb Name="PART_Thumb" Focusable="False">
+                                <Thumb.Template>
+                                    <ControlTemplate>
+                                        <Border Width="26" Height="14" CornerRadius="7"
+                                                Background="{DynamicResource ValueBoxBg}"
+                                                BorderBrush="{DynamicResource Accent}" BorderThickness="2"/>
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <Grid Background="{DynamicResource WindowBg}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="290"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="290"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- 左：输入端 X（离散输入）。WPF 用 SharedSizeGroup 对齐地址列，Avalonia 无该机制，改固定列宽 60 -->
+        <Border Grid.Column="0" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
+                CornerRadius="8" Margin="0,0,8,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="10,8,6,8">
+                <ItemsControl ItemsSource="{Binding XPoints}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Height="28" ColumnDefinitions="*,60,Auto">
+                                <TextBox Classes="field" Text="{Binding Label}"
+                                         IsReadOnly="True" Cursor="Hand" Focusable="False" TextAlignment="Right"
+                                         b:DoubleClickBehavior.Command="{Binding DataContext.EditPointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         b:DoubleClickBehavior.CommandParameter="{Binding}"
+                                         ToolTip.Tip="双击编辑端口"/>
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
+                                           Text="{Binding Tag}" Margin="8,0" TextAlignment="Right"
+                                           FontFamily="Consolas" FontSize="12"/>
+                                <Button Grid.Column="2" Classes="led"
+                                        Command="{Binding DataContext.TogglePointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="点击翻转该输入点状态">
+                                    <Ellipse Width="15" Height="15" StrokeThickness="1"
+                                             Fill="{Binding LedFill, Converter={StaticResource StrBrush}}"
+                                             Stroke="{Binding LedStroke, Converter={StaticResource StrBrush}}"/>
+                                </Button>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <!-- 中：设备面板 -->
+        <Border Grid.Column="1" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="2"
+                CornerRadius="20" Margin="0,0,8,0">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- 运行状态点：与主窗口状态栏圆点同语义，弹出到独立窗口时仍可辨识运行状态 -->
+                <Ellipse Width="9" Height="9" HorizontalAlignment="Left" VerticalAlignment="Top"
+                         Margin="14,14,0,0" Grid.ColumnSpan="3" Classes="panelDot"
+                         Classes.run="{Binding DataContext.IsRunning, RelativeSource={RelativeSource AncestorType=Window}}"
+                         ToolTip.Tip="服务运行状态（与主窗口状态栏一致）"/>
+
+                <!-- 左侧接线端子 -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE72B;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Accent}"
+                                   FontSize="14" HorizontalAlignment="Center"/>
+                        <LayoutTransformControl HorizontalAlignment="Center">
+                            <LayoutTransformControl.LayoutTransform>
+                                <RotateTransform Angle="90"/>
+                            </LayoutTransformControl.LayoutTransform>
+                            <TextBlock Text="{Binding InputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="11"
+                                       HorizontalAlignment="Center"/>
+                        </LayoutTransformControl>
+                    </StackPanel>
+                    <StackPanel Margin="8,0,0,0">
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- 中央模拟量监视区：顶部复位按钮 + 输入寄存器（左，对应输入端）/ 保持寄存器（右，对应输出端） -->
+                <Grid Grid.Column="1" Margin="18,14" RowDefinitions="Auto,*">
+                    <!-- 复位 + 调试辅助的独立窗口弹出按钮，居中并排 -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal">
+                        <Button Margin="12,0,0,0"
+                                Command="{Binding DataContext.ResetAllCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                ToolTip.Tip="将线圈/离散输入/输入寄存器/保持寄存器全部值复位为 0">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        </Button>
+                        <Button Name="PopoutButton" Margin="12,0,0,0" Click="OnPopoutClick"
+                                ToolTip.Tip="将面板切换到独立窗口显示，便于调试；关闭独立窗口后自动恢复">
+                            <TextBlock Text="&#xE8A7;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        </Button>
+                    </StackPanel>
+
+                    <Grid Grid.Row="1" VerticalAlignment="Center" ColumnDefinitions="*,16,*" Margin="0,8,0,0">
+                        <Border Grid.Column="0" Background="{DynamicResource ValueCardBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
+                                CornerRadius="10">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="14,10,14,10">
+                                <ItemsControl ItemsSource="{Binding IrPoints}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="26" Background="Transparent" ColumnDefinitions="Auto,*,Auto"
+                                                  ToolTip.Tip="{Binding RowToolTip}">
+                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="12"
+                                                           Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
+                                                <!-- 双击热区仅限数值显示框：弹出端口编辑窗口（整行双击不再触发） -->
+                                                <Border Grid.Column="1" Background="{DynamicResource ValueBoxBg}" Classes="valueBox"
+                                                        BorderThickness="1" CornerRadius="5" Padding="10,1" Margin="10,2,0,2"
+                                                        Cursor="Hand"
+                                                        b:DoubleClickBehavior.Command="{Binding DataContext.EditRegisterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        b:DoubleClickBehavior.CommandParameter="{Binding}">
+                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="13"
+                                                               FontWeight="Bold" Foreground="{DynamicResource ValueText}"
+                                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <!-- 滑块触发按钮：点击弹出竖向滑块，拖动实时写入本寄存器 -->
+                                                <Button Name="SliderTriggerBtn" Grid.Column="2" Classes="sliderTrigger"
+                                                        Command="{Binding DataContext.ToggleSliderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="弹出竖向滑块调节本寄存器值">
+                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                               Foreground="{DynamicResource InkSoft}"/>
+                                                </Button>
+                                                <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding #SliderTriggerBtn}"
+                                                       Placement="Right" HorizontalOffset="8" VerticalOffset="-78"
+                                                       IsLightDismissEnabled="True" WindowManagerAddShadowHint="False">
+                                                    <Border Background="Transparent">
+                                                        <Slider Classes="vSlider"
+                                                                b:SliderMoveToPointBehavior.Enabled="True"
+                                                                Orientation="Vertical"
+                                                                Height="170" Width="28" Minimum="0" Maximum="65535"
+                                                                SmallChange="1" LargeChange="256"
+                                                                Value="{Binding SliderValue, Mode=TwoWay, Converter={StaticResource U16Slider}}"/>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+
+                        <Border Grid.Column="2" Background="{DynamicResource ValueCardBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
+                                CornerRadius="10">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="14,10,14,10">
+                                <ItemsControl ItemsSource="{Binding HrPoints}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid Height="26" Background="Transparent" ColumnDefinitions="Auto,*,Auto"
+                                                  ToolTip.Tip="{Binding RowToolTip}">
+                                                <TextBlock Text="{Binding Tag}" FontFamily="Consolas" FontSize="12"
+                                                           Foreground="{DynamicResource Ink}" VerticalAlignment="Center"/>
+                                                <!-- 双击热区仅限数值显示框：弹出端口编辑窗口（整行双击不再触发） -->
+                                                <Border Grid.Column="1" Background="{DynamicResource ValueBoxBg}" Classes="valueBox"
+                                                        BorderThickness="1" CornerRadius="5" Padding="10,1" Margin="10,2,0,2"
+                                                        Cursor="Hand"
+                                                        b:DoubleClickBehavior.Command="{Binding DataContext.EditRegisterCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        b:DoubleClickBehavior.CommandParameter="{Binding}">
+                                                    <TextBlock Text="{Binding Value}" FontFamily="Consolas" FontSize="13"
+                                                               FontWeight="Bold" Foreground="{DynamicResource ValueText}"
+                                                               HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <!-- 滑块触发按钮：点击弹出竖向滑块，拖动实时写入本寄存器 -->
+                                                <Button Name="SliderTriggerBtn" Grid.Column="2" Classes="sliderTrigger"
+                                                        Command="{Binding DataContext.ToggleSliderCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="弹出竖向滑块调节本寄存器值">
+                                                    <TextBlock Text="&#xE9E9;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                                               Foreground="{DynamicResource InkSoft}"/>
+                                                </Button>
+                                                <Popup IsOpen="{Binding SliderOpen, Mode=TwoWay}"
+                                                       PlacementTarget="{Binding #SliderTriggerBtn}"
+                                                       Placement="Right" HorizontalOffset="8" VerticalOffset="-78"
+                                                       IsLightDismissEnabled="True" WindowManagerAddShadowHint="False">
+                                                    <Border Background="Transparent">
+                                                        <Slider Classes="vSlider"
+                                                                b:SliderMoveToPointBehavior.Enabled="True"
+                                                                Orientation="Vertical"
+                                                                Height="170" Width="28" Minimum="0" Maximum="65535"
+                                                                SmallChange="1" LargeChange="256"
+                                                                Value="{Binding SliderValue, Mode=TwoWay, Converter={StaticResource U16Slider}}"/>
+                                                    </Border>
+                                                </Popup>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+                </Grid>
+
+                <!-- 右侧接线端子 -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Margin="0,0,8,0">
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                        <Ellipse Classes="termDot"/><Ellipse Classes="termDot"/><Ellipse Classes="termDot"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Vertical" VerticalAlignment="Center">
+                        <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Orange}"
+                                   FontSize="14" HorizontalAlignment="Center"/>
+                        <LayoutTransformControl HorizontalAlignment="Center">
+                            <LayoutTransformControl.LayoutTransform>
+                                <RotateTransform Angle="90"/>
+                            </LayoutTransformControl.LayoutTransform>
+                            <TextBlock Text="{Binding OutputTerminalLabel}" Foreground="{DynamicResource InkSoft}" FontSize="11"
+                                       HorizontalAlignment="Center"/>
+                        </LayoutTransformControl>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 右：输出端 Y（线圈）。地址列同左，固定列宽 60 对齐 -->
+        <Border Grid.Column="2" Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
+                CornerRadius="8">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="6,8,10,8">
+                <ItemsControl ItemsSource="{Binding YPoints}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Height="28" ColumnDefinitions="Auto,60,*">
+                                <Button Classes="led"
+                                        Command="{Binding DataContext.TogglePointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="点击翻转该输出点状态（引擎锁定时忽略）">
+                                    <Ellipse Width="15" Height="15" StrokeThickness="3.5"
+                                             Fill="{Binding LedFill, Converter={StaticResource StrBrush}}"
+                                             Stroke="{Binding LedStroke, Converter={StaticResource StrBrush}}"/>
+                                </Button>
+                                <TextBlock Grid.Column="1" Foreground="{DynamicResource Ink}" VerticalAlignment="Center"
+                                           Text="{Binding Tag}" Margin="8,0"
+                                           FontFamily="Consolas" FontSize="12"/>
+                                <TextBox Grid.Column="2" Classes="field"
+                                         Text="{Binding Label}" Margin="0,0,4,0"
+                                         IsReadOnly="True" Cursor="Hand" Focusable="False"
+                                         b:DoubleClickBehavior.Command="{Binding DataContext.EditPointCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                         b:DoubleClickBehavior.CommandParameter="{Binding}"
+                                         ToolTip.Tip="双击编辑端口"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</UserControl>

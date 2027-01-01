@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Text;
-using System.Windows;
 using ModelContextProtocol.Server;
 using PLCSimulator.App.ViewModels;
 using PLCSimulator.Core.Communication;
@@ -37,6 +36,9 @@ public sealed class PlcPanelTools
         _log = log;
     }
 
+    /// <summary>UI 线程派发器（服务启动时在 UI 线程构造本对象）。</summary>
+    private readonly UiDispatcher _ui = UiDispatcher.Capture();
+
     /// <summary>统一记录工具调用与结果摘要（错误以文本返回，同样记入结果行）。</summary>
     private string Logged(string tool, string args, Func<string> action)
     {
@@ -58,9 +60,7 @@ public sealed class PlcPanelTools
 
     /// <summary>面板配置快照（端口说明，按点位序与启动快照数量对齐）；集合在 UI 线程增删，切回 UI 线程读取避免竞态。</summary>
     private SettingsStore.PanelConfig Snapshot()
-        => Application.Current is { Dispatcher: var dispatcher } && !dispatcher.CheckAccess()
-            ? dispatcher.Invoke(_panel.CaptureConfig)
-            : _panel.CaptureConfig();
+        => _ui.Invoke(_panel.CaptureConfig);
 
     /// <summary>地址按启动快照端口名解析（无规范名兜底），端口说明随配置快照读取。</summary>
     private (SettingsStore.PanelConfig Cfg, bool Parsed, TargetRef Target) SnapshotAndParse(string? address)

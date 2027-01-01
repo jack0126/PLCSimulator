@@ -1,0 +1,78 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PLCSimulator.App.Views"
+        x:Class="PLCSimulator.App.Views.PointEditWindow"
+        x:CompileBindings="False"
+        Title="编辑端口" Width="320" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" CanResize="False" CanMinimize="False" CanMaximize="False"
+        ShowInTaskbar="False" Background="{DynamicResource WindowBg}">
+    <Window.Styles>
+        <!-- 端口说明占位：可编辑且值为空时显示灰色字样，锁定态不显示（对应 WPF MultiDataTrigger，
+             后定义者优先实现「锁定即隐藏」） -->
+        <Style Selector="TextBlock.labelPlaceholder">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="TextBlock.labelPlaceholder.empty">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="TextBlock.labelPlaceholder.locked">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid Margin="18" TextBlock.Foreground="{DynamicResource Ink}">
+        <StackPanel>
+            <Border Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource LineSoft}"
+                    BorderThickness="1" CornerRadius="8" Padding="16,12,16,14">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10" ColumnDefinitions="4,Auto,*">
+                        <Border Background="{DynamicResource Accent}" CornerRadius="2" VerticalAlignment="Stretch"/>
+                        <TextBlock Grid.Column="1" Text="{Binding TitleText}" FontSize="14" FontWeight="Bold"
+                                   Foreground="{DynamicResource Ink}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        <Grid Grid.Column="2" Margin="12,0,0,0">
+                            <TextBox Name="LabelBox" Classes="field"
+                                     Height="26" FontSize="12"
+                                     IsEnabled="{Binding CanEditLabel}"
+                                     Text="{Binding LabelText, UpdateSourceTrigger=PropertyChanged}"
+                                     MaxLength="50"
+                                     ToolTip.Tip="端口说明（如：照明灯外部开关）"/>
+                            <!-- 占位提示：可编辑且值为空时显示灰色字样，锁定态不显示 -->
+                            <TextBlock Text="添加端口说明..." Classes="labelPlaceholder"
+                                       Classes.empty="{Binding #LabelBox.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                                       Classes.locked="{Binding !IsEnabled, ElementName=LabelBox}"
+                                       FontSize="12" Margin="1,0,0,0"
+                                       Foreground="{DynamicResource InkFaint}" IsHitTestVisible="False"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                    </Grid>
+                    <StackPanel IsVisible="{Binding ShowValueSection}">
+                        <TextBlock Text="数值（十进制 0~65535，或 0x 十六进制）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <TextBox Name="ValueBox" Height="30" Padding="8,0" Margin="0,8,0,0"
+                                 FontFamily="Consolas" FontSize="14" VerticalContentAlignment="Center"
+                                 views:NumericTextInputFilter.Mode="U16"
+                                 Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <views:BitEditRow DataContext="{Binding Bits}" Margin="2,8,0,0"/>
+                    </StackPanel>
+                    <StackPanel IsVisible="{Binding ShowBitSection}">
+                        <TextBlock Text="数值（0 = 断开，1 = 导通）" FontSize="12" Foreground="{DynamicResource InkSoft}"/>
+                        <Grid Margin="0,8,0,0" ColumnDefinitions="*,Auto">
+                            <TextBox Name="BitBox" Height="30" Padding="8,0"
+                                     FontFamily="Consolas" FontSize="14" VerticalContentAlignment="Center"
+                                     IsReadOnly="True" Focusable="False" Cursor="Arrow"
+                                     Text="{Binding BitInputText, Mode=OneWay}"/>
+                            <CheckBox Grid.Column="1" IsChecked="{Binding BitValue}"
+                                      Margin="14,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+                    <TextBlock Text="{Binding ErrorText}" FontSize="11" Foreground="{DynamicResource ErrorText}"
+                               Margin="2,6,0,0" IsVisible="{Binding HasError}"/>
+                </StackPanel>
+            </Border>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+                <Button Name="CancelButton" Content="取消" Width="88" Height="30" Padding="0" Margin="0,0,10,0"/>
+                <Button Name="ConfirmButton" Content="确定" Classes="accent" Command="{Binding ConfirmCommand}"
+                        Width="88" Height="30" Padding="0"/>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>

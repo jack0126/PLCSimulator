@@ -1,5 +1,6 @@
 rem Post-publish packaging, parameters passed from csproj:
-rem   %1 = version ($(Version)), %2 = publish output dir ($(PublishDir))
+rem   %1 = version ($(Version)), %2 = publish output dir ($(PublishDir)),
+rem   %3 = optional package name prefix (default PLCSimulator)
 
 rem keep PUBLISH_DIR etc. local to this script, no leaking into MSBuild env
 setlocal
@@ -30,18 +31,22 @@ if errorlevel 1 (
 )
 
 rem clean debug symbols and non-Windows runtime assets before zipping
-del *.pdb
-cd .\runtimes
-rd /s /q linux-arm
-rd /s /q linux-arm64
-rd /s /q linux-x64
-rd /s /q osx-arm64
-rd /s /q osx-x64
-rd /s /q unix
-cd ..
+del *.pdb 2>nul
+if exist ".\runtimes" (
+    cd .\runtimes
+    rd /s /q linux-arm 2>nul
+    rd /s /q linux-arm64 2>nul
+    rd /s /q linux-x64 2>nul
+    rd /s /q osx-arm64 2>nul
+    rd /s /q osx-x64 2>nul
+    rd /s /q unix 2>nul
+    cd ..
+)
 
 set "PublishPkgDir=..\.."
-set "ZIP_NAME=PLCSimulator-v%~1-win-x64.zip"
+set "PKG_NAME=%~3"
+if "%PKG_NAME%"=="" set "PKG_NAME=PLCSimulator"
+set "ZIP_NAME=%PKG_NAME%-v%~1-win-x64.zip"
 if exist "%PublishPkgDir%\%ZIP_NAME%" del "%PublishPkgDir%\%ZIP_NAME%"
 7z a -tzip -mx=9 "%PublishPkgDir%\%ZIP_NAME%" *
 

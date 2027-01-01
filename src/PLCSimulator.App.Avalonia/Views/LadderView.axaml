@@ -1,0 +1,521 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:PLCSimulator.App.Behaviors"
+             x:Class="PLCSimulator.App.Views.LadderView"
+             x:CompileBindings="False">
+    <UserControl.Styles>
+        <!-- 单元格按钮：无边框扁平样式（对应 WPF LadderCellButton 键控样式），导通/空槽用前景色区分；
+             模板边框命名 CellBd，避开全局 Button 悬停触发器（WPF 版悬停只换底色不改描边） -->
+        <Style Selector="Button.ladderCell">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="Height" Value="46"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="CellBd" Background="{TemplateBinding Background}"
+                            BorderBrush="{DynamicResource GridLine}" BorderThickness="1,0,1,0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.ladderCell:pointerover /template/ Border#CellBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <!-- 元件拖拽的合法空落点高亮 -->
+        <Style Selector="Button.ladderCell.dragOver /template/ Border#CellBd">
+            <Setter Property="Background" Value="{DynamicResource GridSelBg}"/>
+        </Style>
+        <Style Selector="Button.ladderCell.lit">
+            <Setter Property="Foreground" Value="{DynamicResource Ok}"/>
+        </Style>
+        <Style Selector="Button.ladderCell.empty">
+            <Setter Property="Foreground" Value="{DynamicResource InkFaint}"/>
+        </Style>
+        <!-- 拖拽进行中：光标统一覆盖为 SizeAll（Avalonia 无 Mouse.OverrideCursor，等效替代） -->
+        <Style Selector="ListBox.dragging Button.ladderCell">
+            <Setter Property="Cursor" Value="SizeAll"/>
+        </Style>
+        <Style Selector="ListBox.dragging">
+            <Setter Property="Cursor" Value="SizeAll"/>
+        </Style>
+
+        <!-- 变量行输入框：无圆角、背景透明，仅悬停/聚焦时显示背景（对应 WPF VarFieldTextBox） -->
+        <Style Selector="TextBox.varField">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Padding" Value="2,0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="VarBd" Background="{TemplateBinding Background}">
+                        <ScrollViewer Name="PART_ScrollViewer" Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center" AllowAutoHide="False"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden">
+                            <TextPresenter Name="PART_TextPresenter"
+                                           Text="{TemplateBinding Text, Mode=TwoWay}"
+                                           CaretIndex="{TemplateBinding CaretIndex}"
+                                           SelectionStart="{TemplateBinding SelectionStart}"
+                                           SelectionEnd="{TemplateBinding SelectionEnd}"
+                                           TextAlignment="{TemplateBinding TextAlignment}"
+                                           TextWrapping="{TemplateBinding TextWrapping}"
+                                           CaretBrush="{TemplateBinding CaretBrush}"
+                                           SelectionBrush="{TemplateBinding SelectionBrush}"
+                                           SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                           HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                        </ScrollViewer>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TextBox.varField:pointerover /template/ Border#VarBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <Style Selector="TextBox.varField:focus /template/ Border#VarBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+
+        <!-- 变量行下拉框：无圆角、背景透明，仅悬停/展开时显示背景（对应 WPF VarFieldComboBox） -->
+        <Style Selector="ComboBox.varCombo">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Height" Value="22"/>
+            <!-- Fluent ComboBox 主题默认 MinHeight=32 会把 22 的行撑高导致内容偏下 -->
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Grid ColumnDefinitions="*,24">
+                        <Border Name="ComboBd" Grid.ColumnSpan="2" Background="Transparent"
+                                Classes.open="{Binding $parent[ComboBox].IsDropDownOpen}"/>
+                        <Path Name="Arrow" Grid.Column="1" HorizontalAlignment="Center"
+                              VerticalAlignment="Center" Fill="{DynamicResource ComboArrow}"
+                              Data="M 0 0 L 8 0 L 4 5 Z"/>
+                        <ContentControl Name="ContentSite" Grid.Column="0" IsHitTestVisible="False"
+                                        Content="{TemplateBinding SelectionBoxItem}"
+                                        ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                        Margin="6,0,28,0" VerticalAlignment="Center"
+                                        HorizontalContentAlignment="Left"/>
+                        <Popup Name="PART_Popup" Placement="BottomEdgeAlignedLeft"
+                               IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                               PlacementTarget="ComboBd"
+                               MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                               MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                               IsLightDismissEnabled="True" Focusable="False"
+                               WindowManagerAddShadowHint="False">
+                            <Border Margin="0,4,0,8" Background="{DynamicResource DropdownBg}"
+                                    BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                    CornerRadius="6" Padding="0,4" BoxShadow="0 4 12 #33000000">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                              VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter Name="PART_ItemsPresenter"
+                                                    ItemsPanel="{TemplateBinding ItemsPanel}"/>
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ComboBox.varCombo:pointerover /template/ Border#ComboBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <Style Selector="ComboBox.varCombo /template/ Border#ComboBd.open">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+
+        <!-- 变量行删除按钮：减号图标，直角无圆角（对应 WPF 内联模板） -->
+        <Style Selector="Button.varDelete">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="DelBd" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="0">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.varDelete:pointerover /template/ Border#DelBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
+        </Style>
+        <Style Selector="Button.varDelete:pressed /template/ Border#DelBd">
+            <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+        </Style>
+        <Style Selector="Button.varDelete:disabled">
+            <Setter Property="Opacity" Value="0.4"/>
+        </Style>
+
+        <!-- 集合列表行（对应 WPF ListBox.ItemContainerStyle） -->
+        <Style Selector="ListBox.collections ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="ColBd" Background="Transparent" CornerRadius="4" Padding="8,5" Margin="1,1">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.collections ListBoxItem:pointerover /template/ Border#ColBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <Style Selector="ListBox.collections ListBoxItem:selected /template/ Border#ColBd">
+            <Setter Property="Background" Value="{DynamicResource GridSelBg}"/>
+        </Style>
+
+        <!-- 变量列表行 -->
+        <Style Selector="ListBox.vars ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="RowBd" Background="Transparent" Padding="4,2"
+                            BorderBrush="{DynamicResource GridLine}" BorderThickness="0,0,0,1">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.vars ListBoxItem:pointerover /template/ Border#RowBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <Style Selector="ListBox.vars ListBoxItem:selected /template/ Border#RowBd">
+            <Setter Property="Background" Value="{DynamicResource GridSelBg}"/>
+        </Style>
+
+        <!-- 梯级行 -->
+        <Style Selector="ListBox.rungs ListBoxItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="RungBd" Background="Transparent" Padding="0,1"
+                            BorderBrush="{DynamicResource GridLine}" BorderThickness="0,0,0,1">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.rungs ListBoxItem:selected /template/ Border#RungBd">
+            <Setter Property="Background" Value="{DynamicResource GridSelBg}"/>
+        </Style>
+
+        <!-- 梯级说明占位：空且未聚焦时显示（对应 WPF MultiDataTrigger，后定义者优先实现「聚焦即隐藏」） -->
+        <Style Selector="TextBlock.rungPlaceholder">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+        <Style Selector="TextBlock.rungPlaceholder.empty">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="TextBlock.rungPlaceholder.editing">
+            <Setter Property="IsVisible" Value="False"/>
+        </Style>
+
+        <!-- 扫描状态点 -->
+        <Style Selector="Ellipse.statusDot">
+            <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+        </Style>
+        <Style Selector="Ellipse.statusDot.run">
+            <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+        </Style>
+    </UserControl.Styles>
+
+    <UserControl.Resources>
+        <DataTemplate x:Key="LadderCellTemplate">
+            <Button Classes="ladderCell"
+                    Classes.dragOver="{Binding IsDragOver}"
+                    Classes.lit="{Binding IsLit}"
+                    Classes.empty="{Binding IsEmpty}"
+                    b:DoubleClickBehavior.Command="{Binding EditCommand}"
+                    ToolTip.Tip="双击编辑元件；右键快速选择类型；按住有元件或并联连线的格拖动可移动到空格">
+                <Button.KeyBindings>
+                    <!-- 键盘激活入口：聚焦后 Enter/空格 打开编辑窗口，与鼠标双击等效 -->
+                    <KeyBinding Gesture="Enter" Command="{Binding EditCommand}"/>
+                    <KeyBinding Gesture="Space" Command="{Binding EditCommand}"/>
+                </Button.KeyBindings>
+                <Button.ContextMenu>
+                    <!-- 样式定义在 Themes/Controls.axaml：图标行 + 分组分隔线（容器样式经
+                         ContextMenu.ladderPickMenu MenuItem 选择器命中自动生成项） -->
+                    <ContextMenu Classes="ladderPickMenu" ItemsSource="{Binding TypeOptions}"/>
+                </Button.ContextMenu>
+                <StackPanel>
+                    <TextBlock Text="{Binding Glyph}" FontFamily="Consolas" FontSize="14"
+                               HorizontalAlignment="Center" TextAlignment="Center"/>
+                    <TextBlock Text="{Binding ValueText}" FontSize="10" Margin="0,1,0,0"
+                               HorizontalAlignment="Center" TextAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+            </Button>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- DataContext 为 LadderViewModel，由 MainWindow 注入 -->
+    <Border Background="{DynamicResource CardBg}" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1">
+        <DockPanel Margin="10">
+            <!-- 左侧：梯形图集合列表（打开即编辑，所有集合参与扫描） -->
+            <Border DockPanel.Dock="Left" Width="190" Margin="0,0,10,0"
+                    Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
+                        <Button Command="{Binding NewCollectionCommand}" Padding="10,5">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 新建" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Command="{Binding DeleteCollectionCommand}" Padding="10,5" Margin="8,0,0,0">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                <TextBlock Text=" 删除" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom">
+                        <TextBlock Text="集合名称" FontSize="11" Margin="0,0,0,3"
+                                   Foreground="{DynamicResource InkMuted}"/>
+                        <TextBox Padding="4,3" ToolTip.Tip="修改选中集合名称（失焦生效，点击集合项的保存按钮后写入 XML）"
+                                 IsEnabled="{Binding HasSelection}"
+                                 Text="{Binding SelectedCollection.Name, UpdateSourceTrigger=LostFocus}"/>
+                    </StackPanel>
+                    <ListBox Classes="collections" ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollection}"
+                             Background="Transparent" BorderBrush="{DynamicResource GridLine}" BorderThickness="1" Margin="0,8"
+                             Foreground="{DynamicResource Ink}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <!-- 名称右侧的"保存"按钮：集合内容有修改（IsDirty）时出现，点击才落盘 -->
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" VerticalContentAlignment="Center"
+                                            Command="{Binding DataContext.SaveCollectionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                            CommandParameter="{Binding}"
+                                            Padding="5,0" FontSize="10" Margin="2,0,0,0"
+                                            ToolTip.Tip="保存该集合的修改到 XML"
+                                            IsVisible="{Binding IsDirty}">保存</Button>
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                <!-- 右端：扫描周期信息（设定周期；运行中含实测平均耗时） -->
+                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12"
+                           Foreground="{DynamicResource InkMuted}" Text="{Binding ScanInfoText}"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Command="{Binding AddRungCommand}" Padding="12,5">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 添加梯级" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding DeleteRungCommand}" Padding="12,5" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 删除梯级" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding SaveXmlCommand}" Padding="12,5" Margin="16,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 保存 XML" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding LoadXmlCommand}" Padding="12,5" Margin="8,0,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 载入 XML" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ReloadCommand}" Padding="12,5" Margin="8,0,0,0"
+                            ToolTip.Tip="从 Ladders 目录的文件重新载入当前集合，丢弃未保存的修改">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 重新载入" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Border CornerRadius="11" Padding="10,3" Margin="20,0,0,0" VerticalAlignment="Center"
+                            Background="{DynamicResource StatusIdleBg}" BorderBrush="{DynamicResource StatusIdleBorder}" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" Classes="statusDot"
+                                     Classes.run="{Binding IsEngineRunning}"/>
+                            <!-- 文案切换：对应 WPF Style DataTrigger，双元素互斥显隐等效 -->
+                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="扫描停止"
+                                       IsVisible="{Binding !IsEngineRunning}"/>
+                            <TextBlock FontSize="12" VerticalAlignment="Center" Text="扫描运行中"
+                                       IsVisible="{Binding IsEngineRunning}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+            <!-- 底部：变量定义区（声明行常驻，列表随"收起/展开"上下收缩），启动时从 0xF000 起分配真实地址 -->
+            <Border DockPanel.Dock="Bottom" Margin="0,8,0,0"
+                    Background="{DynamicResource CardBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6">
+                <DockPanel Margin="8">
+                    <StackPanel DockPanel.Dock="Top">
+                        <DockPanel Margin="10,2,4,8" LastChildFill="False">
+                            <!-- 右端：收起/展开按钮 + 地址分配提示 -->
+                            <Button DockPanel.Dock="Right" Command="{Binding ToggleVariablesCommand}"
+                                    BorderThickness="0" Background="Transparent"
+                                    Height="26" Padding="10,0" VerticalAlignment="Center"
+                                    ToolTip.Tip="收起/展开变量定义">
+                                <TextBlock Text="{Binding VariablesToggleGlyph}" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="11" VerticalAlignment="Center"/>
+                            </Button>
+                            <Border DockPanel.Dock="Right" Margin="0,0,10,0" Padding="9,3" CornerRadius="10" VerticalAlignment="Center"
+                                    Background="{DynamicResource HoverBg}" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
+                                    ToolTip.Tip="变量地址按声明顺序自动从 0xF000 开始分配">
+                                <TextBlock FontSize="11" Foreground="{DynamicResource InkMuted}"
+                                           Text="变量按声明顺序从 0xF000 起分配真实地址"/>
+                            </Border>
+                            <!-- 右侧：添加变量按钮（位于地址提示左边） -->
+                            <Button DockPanel.Dock="Right" Command="{Binding AddVariableCommand}" Padding="10,5" Margin="0,0,10,0"
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text=" 添加变量" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <!-- 左端：列标题（列宽与下方变量行对齐） -->
+                            <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="变量类型" Width="83" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource InkMuted}"/>
+                                <TextBlock Text="变量名称" Width="163" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource InkMuted}"/>
+                                <TextBlock Text="变量说明" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource InkMuted}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <!-- 变量列表：随"收起/展开"上下收缩 -->
+                        <ListBox Classes="vars" ItemsSource="{Binding Variables}" SelectedItem="{Binding SelectedVariable}"
+                                 Background="Transparent" BorderBrush="{DynamicResource GridLine}" BorderThickness="1"
+                                 Height="112" Padding="0"
+                                 IsVisible="{Binding IsVariablesOpen}"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 SelectionChanged="VariablesList_SelectionChanged">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel LastChildFill="True" Height="22">
+                                        <ComboBox Width="80" DockPanel.Dock="Left"
+                                                  Classes="varCombo"
+                                                  ItemsSource="{Binding Areas}" SelectedValueBinding="{Binding Value}"
+                                                  SelectedValue="{Binding SelectedArea}"
+                                                  ToolTip.Tip="{Binding AreaTypeTip}"/>
+                                        <Rectangle Width="1" DockPanel.Dock="Left" Fill="{DynamicResource Line}" Margin="1,0"/>
+                                        <!-- 变量名：默认只读且不可聚焦，双击进入编辑，失焦恢复只读 -->
+                                        <TextBox Width="160" DockPanel.Dock="Left" MaxLength="24"
+                                                 Classes="varField"
+                                                 b:DoubleTapTextEditBehavior.Enabled="True"
+                                                 b:DoubleTapTextEditBehavior.EnterCommits="True"
+                                                 IsReadOnly="True" Focusable="False" Cursor="Arrow"
+                                                 ToolTip.Tip="双击修改；以字母开头，仅字母与数字，区分大小写；引用时写作 $变量名"
+                                                 Text="{Binding Name, UpdateSourceTrigger=LostFocus}"/>
+                                        <Rectangle Width="1" DockPanel.Dock="Left" Fill="{DynamicResource Line}" Margin="1,0"/>
+                                        <!-- 行删除按钮：减号图标，直角无圆角，直接删除本行变量 -->
+                                        <Button DockPanel.Dock="Right" Width="24" Margin="1" Classes="varDelete"
+                                                ToolTip.Tip="删除该变量" VerticalAlignment="Stretch"
+                                                Command="{Binding DataContext.DeleteVariableCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                CommandParameter="{Binding}">
+                                            <TextBlock Text="&#xE738;" FontFamily="Segoe MDL2 Assets" FontSize="11"/>
+                                        </Button>
+                                        <Rectangle Width="1" DockPanel.Dock="Right" Fill="{DynamicResource Line}" Margin="1,0"/>
+                                        <!-- 变量说明：占满行剩余宽度，默认只读且不可聚焦，双击进入编辑，失焦恢复只读；随集合 XML 持久化 -->
+                                        <TextBox DockPanel.Dock="Left" Classes="varField" MaxLength="100"
+                                                 b:DoubleTapTextEditBehavior.Enabled="True"
+                                                 b:DoubleTapTextEditBehavior.EnterCommits="True"
+                                                 IsReadOnly="True" Focusable="False" Cursor="Arrow"
+                                                 ToolTip.Tip="双击进入编辑"
+                                                 Text="{Binding Description, UpdateSourceTrigger=PropertyChanged}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <ListBox Classes="rungs" ItemsSource="{Binding Rungs}" SelectedItem="{Binding SelectedRung}"
+                     Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                     Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     b:RungDragReorderBehavior.Enabled="True"
+                     b:RungDragReorderBehavior.IsLocked="{Binding IsEngineRunning}"
+                     b:RungDragReorderBehavior.MoveCommand="{Binding MoveRungCommand}"
+                     b:RungDragReorderBehavior.FinishedCommand="{Binding FinishRungReorderCommand}"
+                     b:LadderCellDragBehavior.Enabled="True"
+                     b:LadderCellDragBehavior.IsLocked="{Binding IsEngineRunning}"
+                     b:LadderCellDragBehavior.MoveCommand="{Binding MoveCellCommand}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <!-- 拖拽手柄：按住左侧勾选框+序号区域上下拖动调整梯级顺序 -->
+                            <Border Background="Transparent" Cursor="SizeAll" Padding="8,0,4,0" VerticalAlignment="Center"
+                                    b:RungDragReorderBehavior.IsHandle="True"
+                                    ToolTip.Tip="按住拖动调整梯级顺序">
+                                <StackPanel Orientation="Horizontal">
+                                    <CheckBox IsChecked="{Binding Enabled}" VerticalAlignment="Center"
+                                              ToolTip.Tip="启用/停用梯级"/>
+                                    <TextBlock Text="{Binding Number, StringFormat='#{0}'}" Width="34" Margin="8,0,4,0"
+                                               TextAlignment="Right" FontSize="12"
+                                               Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <!-- 左母线 -->
+                            <Border Width="3" Height="46" CornerRadius="1.5" VerticalAlignment="Center"
+                                    Background="{DynamicResource Accent}" Opacity="0.85"/>
+                            <ItemsControl ItemsSource="{Binding Cells}" ItemTemplate="{StaticResource LadderCellTemplate}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <ContentControl Content="{Binding Output}" ContentTemplate="{StaticResource LadderCellTemplate}"/>
+                            <!-- 右母线 -->
+                            <Border Width="3" Height="46" CornerRadius="1.5" VerticalAlignment="Center"
+                                    Background="{DynamicResource Accent}" Opacity="0.85"/>
+                            <!-- 梯级说明：右母线右侧的行说明文字，点击集合"保存"按钮后随 XML 持久化 -->
+                            <Grid>
+                                <!-- 梯级说明：默认只读且不可聚焦，双击进入编辑，失焦恢复只读（回车换行，不提交移焦） -->
+                                <TextBox Name="CommentBox" Width="190" VerticalAlignment="Center" Padding="4,3"
+                                         Background="Transparent" BorderThickness="0"
+                                         TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="46" MaxLength="100"
+                                         IsReadOnly="True" Focusable="False" Cursor="Arrow"
+                                         b:DoubleTapTextEditBehavior.Enabled="True"
+                                         ToolTip.Tip="双击编辑梯级说明"
+                                         Text="{Binding Comment, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="添加说明…" Classes="rungPlaceholder"
+                                           Classes.empty="{Binding #CommentBox.Text, Converter={x:Static StringConverters.IsNullOrEmpty}}"
+                                           Classes.editing="{Binding #CommentBox.IsKeyboardFocused}"
+                                           IsHitTestVisible="False" Margin="8,0,0,0"
+                                           VerticalAlignment="Center" FontSize="12"
+                                           Foreground="{DynamicResource InkFaint}"/>
+                            </Grid>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </Border>
+</UserControl>

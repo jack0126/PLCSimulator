@@ -1,0 +1,142 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PLCSimulator.App.Views.McpView"
+             x:CompileBindings="False">
+    <!-- DataContext 为 McpViewModel（MCP 状态字段），由 MainWindow 注入 -->
+    <UserControl.Styles>
+        <!-- 说明小卡片：浅色底 + 标题行彩色竖条（与配置页卡片同一视觉语言，对应 WPF InfoCard） -->
+        <Style Selector="Border.infoCard">
+            <Setter Property="Background" Value="{DynamicResource ValueCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineSoft}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="12,10,12,11"/>
+        </Style>
+        <!-- 对应 WPF MiniAccent：竖条尺寸/圆角/停靠，颜色由使用处覆盖 -->
+        <Style Selector="Border.miniAccent">
+            <Setter Property="Width" Value="3"/>
+            <Setter Property="CornerRadius" Value="1.5"/>
+            <Setter Property="Background" Value="{DynamicResource Accent}"/>
+            <Setter Property="Margin" Value="0,1,8,1"/>
+        </Style>
+        <Style Selector="TextBlock.miniTitle">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        </Style>
+        <Style Selector="TextBlock.cardBody">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="LineHeight" Value="20"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        </Style>
+        <!-- 权限徽标：描边胶囊，颜色由使用处指定（对应 WPF PermBadge） -->
+        <Style Selector="Border.permBadge">
+            <Setter Property="CornerRadius" Value="9"/>
+            <Setter Property="Padding" Value="8,1"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <!-- 运行状态胶囊（对应 WPF DataTrigger IsRunning） -->
+        <Style Selector="Border.mcpPill">
+            <Setter Property="Background" Value="{DynamicResource StatusIdleBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusIdleBorder}"/>
+        </Style>
+        <Style Selector="Border.mcpPill.running">
+            <Setter Property="Background" Value="{DynamicResource StatusRunBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusRunBorder}"/>
+        </Style>
+        <Style Selector="Border.mcpPill Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+        </Style>
+        <Style Selector="Border.mcpPill.running Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+        </Style>
+        <Style Selector="TextBlock.mcpStatus">
+            <Setter Property="Text" Value="服务已停止"/>
+        </Style>
+        <Style Selector="TextBlock.mcpStatus.running">
+            <Setter Property="Text" Value="服务运行中"/>
+        </Style>
+    </UserControl.Styles>
+    <Border Background="{DynamicResource CardBg}" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1">
+        <ScrollViewer Name="McpScroll" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+        <!-- Grid 以 MinHeight 撑满视口，StackPanel 在其中保持垂直居中；内容超出视口时 Grid 随内容增高，转为滚动而非上下裁切 -->
+        <Grid MinHeight="{Binding #McpScroll.ViewportHeight}">
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="680" Spacing="0">
+            <!-- 运行状态胶囊：MCP 服务随配置页勾选启停；连接与操作日志见底部日志区（MCP日志卡片） -->
+            <Border Classes="mcpPill" Classes.running="{Binding IsRunning}"
+                    CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1"
+                    HorizontalAlignment="Center">
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse Width="9" Height="9" Margin="0,0,7,0"/>
+                    <TextBlock Classes="mcpStatus" Classes.running="{Binding IsRunning}" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{Binding Endpoint}" FontFamily="Consolas" FontSize="14" FontWeight="Bold"
+                       HorizontalAlignment="Center" Margin="0,14,0,0"
+                       Foreground="{DynamicResource Accent}"/>
+            <TextBlock Text="{Binding AccessHint}" FontSize="12"
+                       HorizontalAlignment="Center" Margin="0,4,0,0"
+                       Foreground="{DynamicResource InkMuted}"/>
+            <TextBlock FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"
+                       ToolTip.Tip="旧版 HTTP+SSE 传输客户端使用此地址">
+                <Run Text="旧版 SSE：" Foreground="{DynamicResource InkFaint}"/><Run Text="{Binding SseEndpoint, Mode=OneWay}" FontFamily="Consolas" Foreground="{DynamicResource InkSoft}"/>
+            </TextBlock>
+            <Border Height="1" Background="{DynamicResource Divider}" Margin="0,16,0,14"/>
+            <!-- 接入方式：一句话说明启停联动 -->
+            <Border Classes="infoCard">
+                <StackPanel>
+                    <DockPanel>
+                        <Border Classes="miniAccent" DockPanel.Dock="Left"/>
+                        <TextBlock Classes="miniTitle" Text="接入方式"/>
+                    </DockPanel>
+                    <TextBlock Classes="cardBody" Margin="0,6,0,0"
+                               Text="配置页勾选「启用 MCP 服务」后，随主工具栏「启动 / 停止」同步开关；运行中修改“仅本机”监听范围立即重启生效。"/>
+                </StackPanel>
+            </Border>
+            <!-- 点位权限 / 地址与工具：两列并排 -->
+            <Grid Margin="0,10,0,0" ColumnDefinitions="*,10,*">
+                <Border Grid.Column="0" Classes="infoCard">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border Classes="miniAccent" Background="{DynamicResource Ok}" DockPanel.Dock="Left"/>
+                            <TextBlock Classes="miniTitle" Text="点位权限"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,8,0,0">
+                            <Border Classes="permBadge" BorderBrush="{DynamicResource Ok}" DockPanel.Dock="Right">
+                                <TextBlock Text="只读" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Ok}"/>
+                            </Border>
+                            <TextBlock Classes="cardBody" Text="{Binding NotationReadonlyText}"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,7,0,0">
+                            <Border Classes="permBadge" BorderBrush="{DynamicResource Orange}" DockPanel.Dock="Right">
+                                <TextBlock Text="可读写" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource Orange}"/>
+                            </Border>
+                            <TextBlock Classes="cardBody" Text="{Binding NotationReadWriteText}"/>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <Border Grid.Column="2" Classes="infoCard">
+                    <StackPanel>
+                        <DockPanel>
+                            <Border Classes="miniAccent" Background="{DynamicResource Purple}" DockPanel.Dock="Left"/>
+                            <TextBlock Classes="miniTitle" Text="地址与工具"/>
+                        </DockPanel>
+                        <TextBlock Classes="cardBody" Margin="0,8,0,0">
+                            <Run Text="地址接受面板记法 "/><Run Text="{Binding NotationAddressText, Mode=OneWay}" FontFamily="Consolas"/><Run Text="（端口名可在 配置→面板点位 自定义；服务运行中仅解析本服务启动时快照的端口名，改名需重启 MCP 服务后按新名解析），端口说明仅用于识别端口用途，不能作为读写地址。"/>
+                        </TextBlock>
+                        <TextBlock Classes="cardBody" Margin="0,7,0,0">
+                            <Run Text="调用 "/><Run Text="list_panel_points" FontFamily="Consolas"/><Run Text=" 工具可列出全部点位、端口说明与当前值。"/>
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+            </Grid>
+            <TextBlock Classes="cardBody" FontSize="11" Foreground="{DynamicResource InkFaint}"
+                       Margin="2,10,0,0" Text="连接与操作日志见底部日志区「MCP日志」卡片。"/>
+        </StackPanel>
+        </Grid>
+        </ScrollViewer>
+    </Border>
+</UserControl>

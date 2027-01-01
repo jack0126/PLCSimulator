@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PLCSimulator.App.Views.BitEditRow"
+             x:CompileBindings="False">
+    <UserControl.Styles>
+        <!-- 4 位分组末尾留 6px 组间距（对应 WPF DataTrigger，IsGroupEnd 由类选择器驱动） -->
+        <Style Selector="Button.bit.groupEnd">
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+    </UserControl.Styles>
+    <StackPanel Orientation="Horizontal" ToolTip.Tip="点击二进制位可切换 0/1"
+                IsVisible="{Binding RowVisible}">
+        <ItemsControl ItemsSource="{Binding Bits}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Button Content="{Binding Text}" Command="{Binding ToggleCommand}"
+                            Classes="bit" Classes.set="{Binding IsSet}" Classes.groupEnd="{Binding IsGroupEnd}"/>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding HexText}" FontSize="12" Foreground="{DynamicResource HexHint}"
+                   FontFamily="Consolas" Margin="8,0,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+</UserControl>

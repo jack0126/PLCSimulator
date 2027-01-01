@@ -1,0 +1,54 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:PLCSimulator.App.Converters"
+             x:Class="PLCSimulator.App.App"
+             x:CompileBindings="False">
+    <Application.Styles>
+        <FluentTheme />
+        <!-- DataGrid Fluent 主题先于 Controls，保证全局行/单元格样式覆盖生效 -->
+        <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+        <StyleInclude Source="avares://PLCSimulator.App.Avalonia/Themes/Controls.axaml"/>
+        <!-- 全局默认字号/字体对齐 WPF（WPF 默认 12 号 Segoe UI，Avalonia Fluent 默认 14 号 Inter） -->
+        <Style Selector="Window">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+        </Style>
+    </Application.Styles>
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- 主题字典由 ThemeManager 在启动时按上次保存的主题插入到最前，此处仅占位 -->
+                <!-- 梯形图元件类型图标几何资源（VM 选项仅持有 LadderIcon.* 键） -->
+                <ResourceInclude Source="avares://PLCSimulator.App.Avalonia/Themes/LadderIcons.axaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- 覆盖 Fluent 主题字体键：未重模板的控件（ToolTip/Menu/ScrollBar 等）
+                 模板内显式引用此键，仅靠 Window 继承会被其覆盖 -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">Segoe UI</FontFamily>
+
+            <conv:LadderIconConverter x:Key="LadderIcon"/>
+            <conv:StringEqualsConverter x:Key="StrEq"/>
+            <conv:ThemeNameOptionConverter x:Key="ThemeNameOption"/>
+            <conv:StringToBrushConverter x:Key="StrBrush"/>
+            <conv:DoubleToUShortConverter x:Key="U16Slider"/>
+
+            <!-- 梯形图元件类型选项行模板：左侧 36×16 矢量梯形图符号 + 右侧名称；
+                 清除项（Key 为空）加 clear 类，淡化/红叉样式见 Controls.axaml 派生选择器 -->
+            <DataTemplate x:Key="LadderTypeOptionTemplate">
+                <Grid ColumnDefinitions="50,*" Classes="ladderOption"
+                      Classes.clear="{Binding Key, Converter={x:Static StringConverters.IsNullOrEmpty}}">
+                    <Grid Width="44" Height="18" VerticalAlignment="Center">
+                        <Path Classes="optionIcon" Data="{Binding Icon, Converter={StaticResource LadderIcon}}"
+                              Stroke="{DynamicResource InkSoft}"
+                              StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"/>
+                        <TextBlock Text="{Binding IconText}" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Ink}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <TextBlock Classes="optionLabel" Grid.Column="1" Text="{Binding Label}" FontSize="12"
+                               VerticalAlignment="Center" Foreground="{DynamicResource Ink}" TextTrimming="CharacterEllipsis"/>
+                </Grid>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

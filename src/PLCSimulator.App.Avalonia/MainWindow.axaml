@@ -1,0 +1,236 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PLCSimulator.App.Views"
+        x:Class="PLCSimulator.App.MainWindow"
+        x:CompileBindings="False"
+        Width="1152" Height="736"
+        CanResize="False" CanMinimize="True" CanMaximize="False"
+        Title="PLCSimulator"
+        Background="{DynamicResource WindowBg}">
+    <Window.Styles>
+        <!-- ============ Tab 头（对应 WPF TabHeader） ============ -->
+        <Style Selector="TabControl.mainTabs TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+            <!-- Fluent 主题直接给 TabItem 设了字号，需显式覆盖为 WPF 默认 12 -->
+            <Setter Property="FontSize" Value="12"/>
+            <!-- Fluent 默认 MinHeight=48/Padding 会撑高 Tab 条，需归零对齐 WPF（行高≈31） -->
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Bd" Background="Transparent" CornerRadius="7,7,0,0"
+                            Padding="16,8" Margin="0,0,3,0">
+                        <Grid>
+                            <ContentPresenter Content="{TemplateBinding Header}"
+                                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border Name="Underline" Height="2.5" CornerRadius="2"
+                                    VerticalAlignment="Bottom" Margin="6,0,6,-6"
+                                    Background="{DynamicResource Accent}" IsVisible="False"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabControl.mainTabs TabItem:pointerover /template/ Border#Bd">
+            <Setter Property="Background" Value="{DynamicResource TabHoverBg}"/>
+        </Style>
+        <Style Selector="TabControl.mainTabs TabItem:selected /template/ Border#Bd">
+            <Setter Property="Background" Value="{DynamicResource TabSelectedBg}"/>
+        </Style>
+        <Style Selector="TabControl.mainTabs TabItem:selected /template/ Border#Underline">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+        <Style Selector="TabControl.mainTabs TabItem:selected">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- 日志卡片按钮：选中态由视图上 Classes.active 绑定驱动（对应 WPF MultiDataTrigger） -->
+        <Style Selector="Button.logCard">
+            <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <!-- Fluent 默认 MinHeight=32 会撑高日志工具条行，需归零对齐 WPF（行高≈38） -->
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="Bd" CornerRadius="5" Padding="10,3" Margin="6,0,0,0"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          Content="{TemplateBinding Content}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.logCard:pointerover /template/ Border#Bd">
+            <Setter Property="Opacity" Value="0.85"/>
+        </Style>
+        <Style Selector="Button.logCard.active">
+            <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+
+        <!-- 日志区工具条复选框：Fluent 默认 MinHeight=32 会撑高工具条行，归零对齐 WPF -->
+        <Style Selector="CheckBox.logCheck">
+            <Setter Property="Margin" Value="12,0,0,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+        </Style>
+
+        <!-- 运行状态胶囊：空闲/运行两态（对应 WPF DataTrigger IsRunning） -->
+        <Style Selector="Border.statusPill">
+            <Setter Property="Background" Value="{DynamicResource StatusIdleBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusIdleBorder}"/>
+        </Style>
+        <Style Selector="Border.statusPill.running">
+            <Setter Property="Background" Value="{DynamicResource StatusRunBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource StatusRunBorder}"/>
+        </Style>
+        <Style Selector="Border.statusPill Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+        </Style>
+        <Style Selector="Border.statusPill.running Ellipse">
+            <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+        </Style>
+
+        <!-- 底部日志区高度：展开 170 / 收起自适应（对应 WPF DataTrigger LogCollapsed） -->
+        <Style Selector="Border.logArea">
+            <Setter Property="Height" Value="170"/>
+        </Style>
+        <Style Selector="Border.logArea.collapsed">
+            <Setter Property="Height" Value="NaN"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel TextBlock.Foreground="{DynamicResource Ink}">
+        <!-- ============ 顶部工具栏（见 Views/ToolbarView.axaml） ============ -->
+        <views:ToolbarView DockPanel.Dock="Top" DataContext="{Binding Toolbar}"/>
+
+        <!-- ============ 底部状态栏：运行状态 + 报文统计 + 操作提示 ============ -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
+                BorderThickness="0,1,0,0" Padding="12,0">
+            <DockPanel>
+                <!-- 操作提示：与运行状态同行，靠右对齐；空文本隐藏 -->
+                <TextBlock DockPanel.Dock="Right" Text="{Binding HintText}" VerticalAlignment="Center"
+                           Margin="16,0,0,0" Foreground="{DynamicResource HintFg}"
+                           FontSize="12" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="32" TextTrimming="CharacterEllipsis"
+                           ToolTip.Tip="{Binding HintText}"
+                           IsVisible="{Binding HintText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                <StackPanel Orientation="Horizontal" Margin="0,5">
+                    <!-- 运行状态胶囊 -->
+                    <Border Classes="statusPill" Classes.running="{Binding IsRunning}"
+                            CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1">
+                        <StackPanel Orientation="Horizontal" Spacing="0">
+                            <Ellipse Width="9" Height="9" Margin="0,0,7,0"/>
+                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Text="{Binding StatText}" Margin="16,0,0,0" VerticalAlignment="Center"
+                               Foreground="{DynamicResource InkFaint}" FontSize="12"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ 底部日志区：通讯日志 / MCP 日志卡片切换 ============ -->
+        <Border DockPanel.Dock="Bottom" Classes="logArea" Classes.collapsed="{Binding LogCollapsed}"
+                Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
+                BorderThickness="0,1,0,0">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Background="{DynamicResource GridHeaderBg}" BorderBrush="{DynamicResource Line}"
+                        BorderThickness="0,0,0,1" Padding="12,7">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE9D9;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                       Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                            <Button Classes="logCard" Content="通讯日志" Classes.active="{Binding !ShowMcpLog}"
+                                    Command="{Binding SwitchLogCardCommand}" CommandParameter="comm"/>
+                            <Button Classes="logCard" Content="MCP日志" Classes.active="{Binding ShowMcpLog}"
+                                    Command="{Binding SwitchLogCardCommand}" CommandParameter="mcp"/>
+                            <!-- 通讯日志专属工具条：切到 MCP 日志时隐藏 -->
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                        IsVisible="{Binding !ShowMcpLog}">
+                                <CheckBox Classes="logCheck" Content="暂停" IsChecked="{Binding CommLog.IsLogPaused}" Margin="16,0,0,0"/>
+                                <CheckBox Classes="logCheck" Content="RX" IsChecked="{Binding CommLog.ShowRx}"/>
+                                <CheckBox Classes="logCheck" Content="TX" IsChecked="{Binding CommLog.ShowTx}"/>
+                                <Button Command="{Binding CommLog.ClearLogCommand}"
+                                        BorderThickness="0" Background="Transparent"
+                                        Height="26" MinHeight="0" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="清空通讯日志">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                        <TextBlock Text=" 清空" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <Button Command="{Binding McpLog.ClearLogsCommand}"
+                                    BorderThickness="0" Background="Transparent"
+                                    Height="26" MinHeight="0" Padding="10,0" Margin="16,0,0,0" MinWidth="0"
+                                    VerticalAlignment="Center"
+                                    IsVisible="{Binding ShowMcpLog}"
+                                    ToolTip.Tip="清空MCP日志">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE894;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                                    <TextBlock Text=" 清空" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <!-- 日志区收起/展开：置于工具条右端，仅图标 -->
+                        <Button Command="{Binding ToggleLogCollapseCommand}"
+                                BorderThickness="0" Background="Transparent"
+                                Height="26" MinHeight="0" Padding="10,0" Margin="6,0,0,0"
+                                HorizontalAlignment="Right" VerticalAlignment="Center"
+                                ToolTip.Tip="收起/展开日志">
+                            <TextBlock Text="{Binding LogCollapseGlyph}" FontFamily="Segoe MDL2 Assets"
+                                       FontSize="11" VerticalAlignment="Center"/>
+                        </Button>
+                    </Grid>
+                </Border>
+                <Grid IsVisible="{Binding !LogCollapsed}">
+                    <!-- 通讯日志列表（默认显示，见 Views/CommLogView.axaml） -->
+                    <Border IsVisible="{Binding !ShowMcpLog}">
+                        <views:CommLogView Name="CommLogPanel" DataContext="{Binding CommLog}"/>
+                    </Border>
+                    <!-- MCP 连接与操作日志列表（见 Views/McpLogView.axaml） -->
+                    <Border IsVisible="{Binding ShowMcpLog}">
+                        <views:McpLogView Name="McpLogPanel" DataContext="{Binding McpLog}"/>
+                    </Border>
+                </Grid>
+            </DockPanel>
+        </Border>
+
+        <!-- ============ 中央标签区 ============ -->
+        <TabControl Name="MainTabs" Classes="mainTabs" Margin="10,10,10,8" Background="Transparent" BorderThickness="0"
+                    Padding="0">
+            <TabItem Name="PanelTab" Header="面板">
+                <views:PanelView Name="PanelViewControl" DataContext="{Binding Panel}"
+                                 PopoutRequested="OnPanelPopoutRequested"/>
+            </TabItem>
+            <TabItem Header="梯形图">
+                <views:LadderView DataContext="{Binding Ladder}"/>
+            </TabItem>
+            <TabItem Header="MCP服务">
+                <views:McpView DataContext="{Binding Mcp}"/>
+            </TabItem>
+            <TabItem Header="离散输入(1x)">
+                <views:DiscreteInputsView DataContext="{Binding DiscreteInputs}"/>
+            </TabItem>
+            <TabItem Header="线圈(0x)">
+                <views:CoilsView DataContext="{Binding Coils}"/>
+            </TabItem>
+            <TabItem Header="输入寄存器(3x)">
+                <views:InputRegistersView DataContext="{Binding InputRegisters}"/>
+            </TabItem>
+            <TabItem Header="保持寄存器(4x)">
+                <views:HoldingRegistersView DataContext="{Binding HoldingRegisters}"/>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

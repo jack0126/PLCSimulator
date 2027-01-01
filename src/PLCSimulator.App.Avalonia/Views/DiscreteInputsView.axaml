@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:PLCSimulator.App.Views"
+             x:Class="PLCSimulator.App.Views.DiscreteInputsView"
+             x:CompileBindings="False">
+    <!-- DataContext 为离散输入区 DiscreteInputsViewModel，由 MainWindow 注入 -->
+    <Border Background="{DynamicResource CardBg}" CornerRadius="0,8,8,8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1">
+        <DockPanel Margin="8">
+            <views:AreaPageBar DockPanel.Dock="Bottom"/>
+            <!-- Avalonia DataGrid 无 ElementStyle/CanUserAddRows：文本列用模板列+center 类实现居中 -->
+            <DataGrid ItemsSource="{Binding Rows}" Margin="0"
+                      AutoGenerateColumns="False" HeadersVisibility="Column"
+                      CanUserSortColumns="False"
+                      GridLinesVisibility="None"
+                      RowHeight="26" FontFamily="Consolas" FontSize="12"
+                      BorderThickness="0">
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="地址" Width="80" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding AddressText}" Classes="center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="值" Width="70">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox IsChecked="{Binding BitValue, UpdateSourceTrigger=PropertyChanged}"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="二进制" Width="90" IsReadOnly="True">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding BitBinary, Mode=OneWay}" Classes="center"/>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </DockPanel>
+    </Border>
+</UserControl>

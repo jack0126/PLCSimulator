@@ -1,0 +1,206 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:PLCSimulator.App"
+             x:Class="PLCSimulator.App.Views.ToolbarView"
+             x:CompileBindings="False">
+    <!-- 顶部工具栏：启停 / 快照 / 主题切换 / 设置（DataContext 为 ToolbarViewModel，由 MainWindow 注入） -->
+    <UserControl.Styles>
+        <!-- 工具栏按钮：统一最小宽度（对应 WPF ToolButton） -->
+            <Style Selector="Button.tool">
+                <Setter Property="MinWidth" Value="96"/>
+                <Setter Property="Margin" Value="0,0,8,0"/>
+            </Style>
+
+            <!-- 设置组合按钮的分段：透明底嵌入外框内，悬停点亮所在分段；
+                 segLeft/segRight 决定圆角方向，避免悬停高亮溢出外框圆角 -->
+            <Style Selector="Button.segment">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Padding" Value="10,7"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Name="Bd" Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="Button.segment.segLeft"><Setter Property="CornerRadius" Value="5,0,0,5"/></Style>
+            <Style Selector="Button.segment.segRight"><Setter Property="CornerRadius" Value="0,5,5,0"/></Style>
+            <Style Selector="Button.segment:pointerover /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+            </Style>
+            <Style Selector="Button.segment:pressed /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+            </Style>
+
+            <!-- 下拉箭头分段（ToggleButton）：与主按钮同款外观，菜单展开时保持点亮 -->
+            <Style Selector="ToggleButton.segment">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="Padding" Value="10,7"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Name="Bd" Background="{TemplateBinding Background}"
+                                CornerRadius="{TemplateBinding CornerRadius}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="ToggleButton.segment.segRight"><Setter Property="CornerRadius" Value="0,5,5,0"/></Style>
+            <Style Selector="ToggleButton.segment:pointerover /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+            </Style>
+            <Style Selector="ToggleButton.segment:pressed /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+            </Style>
+            <Style Selector="ToggleButton.segment:checked /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+            </Style>
+
+            <!-- 设置弹出菜单项按钮：左对齐、图标+文字、悬停高亮 -->
+            <Style Selector="Button.menuItem">
+                <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="Cursor" Value="Hand"/>
+                <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                <Setter Property="HorizontalContentAlignment" Value="Left"/>
+                <Setter Property="Padding" Value="10,6"/>
+                <Setter Property="Margin" Value="0,1"/>
+                <Setter Property="Template">
+                    <ControlTemplate>
+                        <Border Name="Bd" Background="{TemplateBinding Background}" CornerRadius="3"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"
+                                              Content="{TemplateBinding Content}"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter>
+            </Style>
+            <Style Selector="Button.menuItem:pointerover /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+            </Style>
+            <Style Selector="Button.menuItem:pressed /template/ Border#Bd">
+                <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+            </Style>
+            <Style Selector="Button.menuItem:disabled">
+                <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+            </Style>
+
+            <!-- 设置外框：悬停点亮描边 -->
+            <Style Selector="Border.settingsGroup">
+                <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+            </Style>
+            <Style Selector="Border.settingsGroup:pointerover">
+                <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
+            </Style>
+    </UserControl.Styles>
+    <Border Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
+            BorderThickness="0,0,0,1" Padding="12,10">
+        <Grid ColumnDefinitions="*,Auto">
+            <!-- 按钮间距统一由按钮自带 Margin 提供（对齐 WPF，勿再加 Spacing 造成间距翻倍） -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <!-- TCP / RTU 服务（RTU 是否启用由配置页勾选，随启停同步） -->
+                <Button Classes="primary" Command="{Binding StartCommand}" MinWidth="96" Margin="0,0,8,0"
+                        ToolTip.Tip="启动 TCP 服务；配置页勾选“启用 RTU”时同步启动串口，勾选“启用梯形图”时同步启动扫描，勾选“启用 MCP 服务”时同步启动 MCP">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="启动" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="dangerText" Command="{Binding StopCommand}" MinWidth="96" Margin="0,0,8,0"
+                        ToolTip.Tip="停止 TCP、RTU、MCP 服务与梯形图扫描">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="&#xE71A;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="停止" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <Border Width="1" Background="{DynamicResource Line}" Margin="6,4,14,4"/>
+
+                <!-- 快照 -->
+                <Button Classes="tool" Command="{Binding SaveSnapshotCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="&#xE898;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="保存快照" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+                <Button Classes="tool" Command="{Binding LoadSnapshotCommand}" Margin="0">
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                        <TextBlock Text="载入快照" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- 主题切换 -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="0">
+                <TextBlock Text="&#xE771;" FontFamily="Segoe MDL2 Assets" FontSize="14"
+                           Foreground="{DynamicResource InkSoft}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Width="90"
+                          ItemsSource="{x:Static local:ThemeManager.Options}"
+                          SelectedItem="{Binding SelectedTheme, Converter={StaticResource ThemeNameOption}}"
+                          ToolTip.Tip="切换界面主题（立即生效）"/>
+                <StackPanel Orientation="Horizontal" Margin="14,0,0,0">
+                    <!-- 设置组合按钮：一体式外框，左侧齿轮打开设置，右侧箭头弹出导出/导入菜单 -->
+                    <Border Classes="settingsGroup" Background="{DynamicResource CardBg}" CornerRadius="6">
+                        <Grid ColumnDefinitions="Auto,Auto,Auto">
+                            <!-- 设置主按钮：直接打开设置对话框 -->
+                            <Button Grid.Column="0" Classes="segment segLeft"
+                                    Command="{Binding OpenSettingsCommand}" ToolTip.Tip="TCP、串口与显示设置">
+                                <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
+                            </Button>
+                            <!-- 中间细分隔线：上下留白避免顶到边框 -->
+                            <Border Grid.Column="1" Width="1" Background="{DynamicResource Line}" Margin="0,6"/>
+                            <!-- 设置下拉箭头（ToggleButton）：IsChecked 双向绑定 VM 的 IsSettingsMenuOpen，纯 MVVM 驱动 Popup -->
+                            <ToggleButton Name="SettingsArrow" Grid.Column="2" Classes="segment segRight"
+                                          Padding="9" ToolTip.Tip="导出/导入设置"
+                                          IsChecked="{Binding IsSettingsMenuOpen, Mode=TwoWay}">
+                                <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="10" VerticalAlignment="Center"/>
+                            </ToggleButton>
+                            <!-- 导出/导入弹出菜单：LightDismiss 点击外部自动收起并回写 VM 状态 -->
+                            <!-- Avalonia 的 Bottom 是水平居中对齐，与 WPF（左缘对齐）语义不同，须用 BottomEdgeAlignedLeft 复刻 -->
+                            <Popup PlacementTarget="{Binding #SettingsArrow}" Placement="BottomEdgeAlignedLeft"
+                                   HorizontalOffset="-72" VerticalOffset="4"
+                                   IsOpen="{Binding IsSettingsMenuOpen, Mode=TwoWay}"
+                                   IsLightDismissEnabled="True" WindowManagerAddShadowHint="False">
+                                <Border Width="100" Background="{DynamicResource BarBg}"
+                                        BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                        CornerRadius="6" Padding="4" BoxShadow="0 4 12 #33000000">
+                                    <StackPanel>
+                                        <Button Classes="menuItem"
+                                                Command="{Binding ExportSettingsCommand}" ToolTip.Tip="把 settings.json 与 Ladders 目录（%AppData%\PLCSimulator）打包为 zip 保存到所选位置">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="&#xE792;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock Text="导出设置" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button Classes="menuItem"
+                                                Command="{Binding ImportSettingsCommand}" ToolTip.Tip="从 zip 导入设置：压缩包内容暂存到 %AppData%\PLCSimulator\_will_be_import_settings_，重启应用时整体替换配置目录内容并强制重启生效">
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="&#xE8B6;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                                                <TextBlock Text="导入设置" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                    </StackPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>

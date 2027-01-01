@@ -1,0 +1,114 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PLCSimulator.App.Views"
+        x:Class="PLCSimulator.App.Views.LadderCellEditWindow"
+        x:CompileBindings="False"
+        Title="编辑元件" Width="340" SizeToContent="Height"
+        CanResize="False" CanMinimize="False" CanMaximize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource WindowBg}">
+    <Window.Styles>
+        <!-- 地址建议菜单条目行（对应 WPF Window.Resources 隐式 ListBoxItem 样式，改类选择器） -->
+        <Style Selector="ListBox.suggest ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,4"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="SgBd" Background="{TemplateBinding Background}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox.suggest ListBoxItem:pointerover /template/ Border#SgBd">
+            <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        </Style>
+        <Style Selector="ListBox.suggest ListBoxItem:selected /template/ Border#SgBd">
+            <Setter Property="Background" Value="{DynamicResource SelectionBg}"/>
+        </Style>
+    </Window.Styles>
+    <Window.Resources>
+        <!-- 地址建议菜单条目：候选值 + 区类型说明 -->
+        <DataTemplate x:Key="SuggestItemTemplate">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding Value}" FontSize="13" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="1" Text="{Binding Hint}" FontSize="11" Margin="12,0,0,0"
+                           Foreground="{DynamicResource InkMuted}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+        <!-- 建议弹层骨架：阴影/弹层/列表视觉与 ComboBox 下拉一致（Avalonia 无 Style 属性可挂键控样式，
+             两处 Popup 结构内联，弹层样式调整需两处同步） -->
+    </Window.Resources>
+    <StackPanel Margin="14" TextBlock.Foreground="{DynamicResource Ink}">
+        <TextBlock Text="元件类型"/>
+        <ComboBox SelectedValueBinding="{Binding Key}" Margin="0,4,0,0"
+                  ItemsSource="{Binding TypeOptions}" SelectedValue="{Binding SelectedKind}"
+                  ItemTemplate="{StaticResource LadderTypeOptionTemplate}"/>
+
+        <TextBlock Text="{Binding TargetLabelText}" TextWrapping="Wrap" Margin="0,10,0,0"
+                   IsVisible="{Binding ShowAddress}"/>
+        <TextBox Name="TargetBox" Text="{Binding TargetText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
+                 Height="30" Padding="8,0" VerticalContentAlignment="Center"
+                 IsVisible="{Binding ShowAddress}"/>
+        <Popup Name="TargetPopup" PlacementTarget="{Binding #TargetBox}" Placement="Bottom"
+               IsLightDismissEnabled="True" Focusable="False" WindowManagerAddShadowHint="False">
+            <Border Margin="0,4,0,14" VerticalAlignment="Top"
+                    Width="{Binding #TargetBox.Bounds.Width}" MaxHeight="188"
+                    Background="{DynamicResource DropdownBg}" BorderBrush="{DynamicResource Line}"
+                    BorderThickness="1" CornerRadius="6" Padding="0,4" BoxShadow="0 4 12 #33000000">
+                <ListBox Name="TargetList" Classes="suggest" Background="Transparent" BorderThickness="0"
+                         ItemTemplate="{StaticResource SuggestItemTemplate}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+            </Border>
+        </Popup>
+        <TextBlock Text="{Binding AddressTipText}" FontSize="11" Foreground="{DynamicResource InkSoft}"
+                   TextWrapping="Wrap" Margin="0,4,0,0"
+                   IsVisible="{Binding HasAddressTip}"/>
+
+        <TextBlock Text="比较运算符" Margin="0,10,0,0" IsVisible="{Binding ShowCmp}"/>
+        <ComboBox SelectedValueBinding="{Binding Key}" Margin="0,4,0,0" IsVisible="{Binding ShowCmp}"
+                  ItemsSource="{Binding OperatorOptions}" SelectedValue="{Binding SelectedCmpOp}">
+            <ComboBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+
+        <TextBlock Text="{Binding OperandLabelText}" TextWrapping="Wrap" Margin="0,10,0,0" IsVisible="{Binding ShowArith}"/>
+        <TextBox Name="OperandBox" Text="{Binding OperandText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
+                 Height="30" Padding="8,0" VerticalContentAlignment="Center" IsVisible="{Binding ShowArith}"/>
+        <Popup Name="OperandPopup" PlacementTarget="{Binding #OperandBox}" Placement="Bottom"
+               IsLightDismissEnabled="True" Focusable="False" WindowManagerAddShadowHint="False">
+            <Border Margin="0,4,0,14" VerticalAlignment="Top"
+                    Width="{Binding #OperandBox.Bounds.Width}" MaxHeight="188"
+                    Background="{DynamicResource DropdownBg}" BorderBrush="{DynamicResource Line}"
+                    BorderThickness="1" CornerRadius="6" Padding="0,4" BoxShadow="0 4 12 #33000000">
+                <ListBox Name="OperandList" Classes="suggest" Background="Transparent" BorderThickness="0"
+                         ItemTemplate="{StaticResource SuggestItemTemplate}"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+            </Border>
+        </Popup>
+
+        <StackPanel IsVisible="{Binding ShowValue}">
+            <TextBlock Text="{Binding ValueLabelText}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            <TextBox Text="{Binding ValueText, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,0"
+                     Height="30" Padding="8,0" VerticalContentAlignment="Center"
+                     views:NumericTextInputFilter.Mode="U16"/>
+            <views:BitEditRow DataContext="{Binding Bits}" Margin="2,6,0,0"/>
+        </StackPanel>
+
+        <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource Danger}" TextWrapping="Wrap"
+                   Margin="0,8,0,0" IsVisible="{Binding HasError}"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Name="ConfirmButton" Content="确定" Command="{Binding ConfirmCommand}" Classes="primary"
+                    Height="30" MinHeight="0" Padding="14,0" Margin="0,0,8,0"/>
+            <Button Name="CancelButton" Content="取消" Height="30" MinHeight="0" Padding="14,0"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

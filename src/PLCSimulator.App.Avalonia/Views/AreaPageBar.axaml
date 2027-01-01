@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:PLCSimulator.App.Views"
+             x:Class="PLCSimulator.App.Views.AreaPageBar"
+             x:CompileBindings="False">
+    <!-- DataContext 为 RegisterAreaViewModel，四区表格页底共用 -->
+    <Border BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0"
+            Margin="0,6,0,0" Padding="0,7,0,0">
+        <StackPanel Orientation="Horizontal">
+            <Button Height="26" Padding="10,0" Margin="10,0,0,0" BorderThickness="0" Command="{Binding PrevPageCommand}">
+                <TextBlock Text="&#xE76B;&#xE76B;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+            </Button>
+            <TextBlock Text="起始地址" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{DynamicResource InkMuted}" Margin="10,0,0,0"/>
+            <TextBox Width="90" Height="26" MinHeight="0" Padding="6,0" VerticalContentAlignment="Center"
+                     FontFamily="Consolas" FontSize="12" Margin="6,0,0,0"
+                     views:NumericTextInputFilter.Mode="Hex"
+                     Text="{Binding StartAddressText, UpdateSourceTrigger=PropertyChanged}"
+                     LostFocus="PageBox_LostFocus"
+                     ToolTip.Tip="起始地址（16 进制，与「地址」列口径一致），失焦或回车应用">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding ApplyPageCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <TextBlock Text="每页行数" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{DynamicResource InkMuted}" Margin="10,0,0,0"/>
+            <TextBox Width="70" Height="26" MinHeight="0" Padding="6,0" VerticalContentAlignment="Center"
+                     FontFamily="Consolas" FontSize="12" Margin="6,0,0,0"
+                     views:NumericTextInputFilter.Mode="Digits"
+                     Text="{Binding PageSizeText, UpdateSourceTrigger=PropertyChanged}"
+                     LostFocus="PageBox_LostFocus"
+                     ToolTip.Tip="每页显示的行数，失焦或回车应用">
+                <TextBox.KeyBindings>
+                    <KeyBinding Gesture="Enter" Command="{Binding ApplyPageCommand}"/>
+                </TextBox.KeyBindings>
+            </TextBox>
+            <Button Height="26" Padding="10,0" Margin="10,0,0,0" Command="{Binding ApplyPageCommand}">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE72A;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+                    <TextBlock Text=" 跳转" VerticalAlignment="Center" FontSize="12"/>
+                </StackPanel>
+            </Button>
+            <Button Height="26" Padding="10,0" Margin="10,0,0,0" BorderThickness="0" Command="{Binding NextPageCommand}">
+                <TextBlock Text="&#xE76C;&#xE76C;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center"/>
+            </Button>
+        </StackPanel>
+    </Border>
+</UserControl>

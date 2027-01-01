@@ -1,0 +1,547 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PLCSimulator.App.Views"
+        x:CompileBindings="False">
+
+    <!-- 调色板定义在 Themes/LightTheme.axaml 与 Themes/DarkTheme.axaml，
+         由 ThemeManager 运行时切换，本文件一律使用 DynamicResource 引用。
+         WPF 键控样式 → Avalonia Classes 选择器（对照见迁移计划）。
+         Avalonia 12 默认编译绑定，样式面向任意 VM，故整体关闭编译绑定保持 WPF 反射语义。 -->
+
+    <!-- ============ 圆角扁平按钮（全局默认，对应 WPF FlatButton） ============ -->
+    <Style Selector="Button">
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Padding" Value="12,6"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Bd" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}"
+                        Padding="{TemplateBinding Padding}">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
+    </Style>
+    <Style Selector="Button:pressed /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource PressedBg}"/>
+    </Style>
+    <Style Selector="Button:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+
+    <!-- 主操作按钮：绿色实心（对应 WPF PrimaryButton，模板继承默认按钮） -->
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{DynamicResource Ok}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Ok}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource OkHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource OkHover}"/>
+    </Style>
+    <Style Selector="Button.primary:pressed /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource OkPressed}"/>
+    </Style>
+
+    <!-- 强调操作按钮：蓝色实心（对应 WPF AccentButton） -->
+    <Style Selector="Button.accent">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.accent:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentHover}"/>
+    </Style>
+    <Style Selector="Button.accent:pressed /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource AccentPressed}"/>
+    </Style>
+
+    <!-- 可点击二进制位按钮：寄存器编辑行与四区表格二进制列共用（RegisterBitViewModel 数据源）；
+         IsSet 着色由视图上 Classes.set="{Binding IsSet}" 驱动（对应 WPF BitButton 的 DataTrigger） -->
+    <Style Selector="Button.bit">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="FontFamily" Value="Consolas"/>
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Bd" Background="Transparent" Padding="1,2">
+                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="Button.bit:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+    </Style>
+    <Style Selector="Button.bit.set">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+    </Style>
+
+    <!-- 停止类按钮：白底红字（对应 WPF DangerTextButton） -->
+    <Style Selector="Button.dangerText">
+        <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+    </Style>
+
+    <!-- ============ 表格全局（对应 WPF MainWindow.xaml 隐式样式） ============ -->
+    <Style Selector="DataGrid">
+        <Setter Property="Background" Value="{DynamicResource CardBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="RowBackground" Value="{DynamicResource CardBg}"/>
+        <Setter Property="RowHeaderWidth" Value="0"/>
+    </Style>
+    <!-- 交替行条纹：Avalonia DataGrid 无 AlternatingRowBackground/AlternationCount，用 nth-child 选择器等效 -->
+    <Style Selector="DataGridRow:nth-child(even)">
+        <Setter Property="Background" Value="{DynamicResource GridAltRowBg}"/>
+    </Style>
+    <Style Selector="DataGridColumnHeader">
+        <Setter Property="Background" Value="{DynamicResource GridHeaderBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="8,7"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="0,0,1,1"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+    </Style>
+
+    <!-- 数据表格行/单元格：选中行用主题柔和蓝底，替换系统蓝反色与单元格描边。
+         行样式不设默认 Background Setter，避免拦截 DataGrid.RowBackground/AlternatingRowBackground（交替行条纹） -->
+    <Style Selector="DataGridRow:selected">
+        <Setter Property="Background" Value="{DynamicResource SelectionBg}"/>
+    </Style>
+    <Style Selector="DataGridCell">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="6,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style Selector="DataGridCell:selected">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+
+    <!-- 表格文本列：居中对齐（对应 WPF GridCellTextCenter，ElementStyle 用） -->
+    <Style Selector="TextBlock.center">
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- 表格文本列编辑态输入框：与展示态同样居中（对应 WPF GridCellTextCenterEdit） -->
+    <Style Selector="TextBox.centerEdit">
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <!-- 表格纯数字列编辑态：在居中基础上限制只能键入/粘贴十进制数字（对应 WPF GridCellNumericEdit） -->
+    <Style Selector="TextBox.numericEdit">
+        <Setter Property="views:NumericTextInputFilter.Mode" Value="Digits"/>
+    </Style>
+
+
+    <!-- ============ 输入框 ============ -->
+    <!-- 下划线式字段输入框（透明背景、仅底边线）：对应 WPF FieldBox 键控样式 -->
+    <Style Selector="TextBox.field">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FieldUnderline}"/>
+        <Setter Property="BorderThickness" Value="0,0,0,1"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="CornerRadius" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+
+    <Style Selector="TextBox">
+        <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="8,5"/>
+        <Setter Property="MinHeight" Value="30"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Bd" Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                    <ScrollViewer Name="PART_ScrollViewer" Margin="{TemplateBinding Padding}"
+                                  VerticalAlignment="Center">
+                        <TextPresenter Name="PART_TextPresenter"
+                                       Text="{TemplateBinding Text, Mode=TwoWay}"
+                                       CaretIndex="{TemplateBinding CaretIndex}"
+                                       SelectionStart="{TemplateBinding SelectionStart}"
+                                       SelectionEnd="{TemplateBinding SelectionEnd}"
+                                       TextAlignment="{TemplateBinding TextAlignment}"
+                                       TextWrapping="{TemplateBinding TextWrapping}"
+                                       PasswordChar="{TemplateBinding PasswordChar}"
+                                       SelectionBrush="{TemplateBinding SelectionBrush}"
+                                       SelectionForegroundBrush="{TemplateBinding SelectionForegroundBrush}"
+                                       CaretBrush="{TemplateBinding CaretBrush}"
+                                       HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                       VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </ScrollViewer>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="TextBox:pointerover /template/ Border#Bd">
+        <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
+    </Style>
+    <Style Selector="TextBox:focus /template/ Border#Bd">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <!-- field 下划线框悬停/聚焦：WPF FieldBox 无自定义模板，落到 Aero2 默认模板的硬编码蓝色触发器
+         （悬停 #7EB4EA、聚焦 #569DE5），此处按同色覆盖通用的 LineHover/Accent，保持零差异 -->
+    <Style Selector="TextBox.field:pointerover /template/ Border#Bd">
+        <Setter Property="BorderBrush" Value="#7EB4EA"/>
+    </Style>
+    <Style Selector="TextBox.field:focus /template/ Border#Bd">
+        <Setter Property="BorderBrush" Value="#569DE5"/>
+    </Style>
+    <Style Selector="TextBox:disabled /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource DisabledBg}"/>
+    </Style>
+    <Style Selector="TextBox:disabled">
+        <Setter Property="Foreground" Value="{DynamicResource DisabledFg}"/>
+    </Style>
+
+    <!-- ============ 下拉框 ============ -->
+    <Style Selector="ComboBoxItem">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="10,6"/>
+        <!-- WPF 自定义模板无焦点外框，禁用 Avalonia 默认 focus adorner -->
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Border Name="Bd" Background="Transparent" CornerRadius="4"
+                        Margin="4,1" Padding="{TemplateBinding Padding}">
+                    <!-- 用 ContentControl 而非 ContentPresenter：Fluent ComboBoxItem 主题的
+                         ^:selected/:pointerover /template/ ContentPresenter 样式会按类型命中
+                         模板内的 ContentPresenter，导致选中项出现双层背景+白字（WPF 无此现象） -->
+                    <ContentControl VerticalAlignment="Center"
+                                    Content="{TemplateBinding Content}"
+                                    ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </Border>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBoxItem:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource CheckHoverBg}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource CheckSelectedBg}"/>
+    </Style>
+    <Style Selector="ComboBoxItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <Style Selector="ComboBox">
+        <!-- Fluent 主题将 ComboBox 置为 Left 对齐导致按内容收缩（WPF 为满宽），显式拉回 Stretch -->
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="Background" Value="{DynamicResource FieldBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Height" Value="30"/>
+        <!-- 覆盖 Fluent ComboBox 主题 MinHeight=32，保证 Height=30 生效 -->
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="MaxDropDownHeight" Value="600"/>
+        <!-- 聚焦/展开时不绘制默认焦点外框（对齐 WPF） -->
+        <Setter Property="FocusAdorner" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid ColumnDefinitions="*,26">
+                    <Border Name="Bd" Grid.ColumnSpan="2"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"/>
+                    <Path Name="Arrow" Grid.Column="1" HorizontalAlignment="Center"
+                          VerticalAlignment="Center" Fill="{DynamicResource ComboArrow}"
+                          Data="M 0 0 L 8 0 L 4 5 Z"/>
+                    <ContentControl Name="ContentSite" Grid.Column="0" IsHitTestVisible="False"
+                                    Content="{TemplateBinding SelectionBoxItem}"
+                                    ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                    Margin="8,0,4,0" VerticalAlignment="Center"
+                                    HorizontalContentAlignment="Left"/>
+                    <Popup Name="PART_Popup" Placement="BottomEdgeAlignedLeft"
+                           IsOpen="{TemplateBinding IsDropDownOpen, Mode=TwoWay}"
+                           PlacementTarget="Bd"
+                           MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}"
+                           MaxHeight="{TemplateBinding MaxDropDownHeight}"
+                           IsLightDismissEnabled="True" Focusable="False"
+                           WindowManagerAddShadowHint="False">
+                        <Border Name="DropDownBorder" Margin="0,4,0,8"
+                                Background="{DynamicResource DropdownBg}" BorderBrush="{DynamicResource Line}"
+                                BorderThickness="1" CornerRadius="6" Padding="0,4"
+                                BoxShadow="0 4 12 #33000000">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                          VerticalScrollBarVisibility="Auto">
+                                <ItemsPresenter Name="PART_ItemsPresenter"
+                                                ItemsPanel="{TemplateBinding ItemsPanel}"
+                                                KeyboardNavigation.TabNavigation="Continue"/>
+                            </ScrollViewer>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ComboBox:pointerover /template/ Border#Bd">
+        <Setter Property="BorderBrush" Value="{DynamicResource LineHover}"/>
+    </Style>
+    <Style Selector="ComboBox:disabled">
+        <Setter Property="Opacity" Value="0.5"/>
+    </Style>
+
+    <!-- ============ 复选框 ============ -->
+    <Style Selector="CheckBox">
+        <Setter Property="Foreground" Value="{DynamicResource InkSoft}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel Orientation="Horizontal" Background="Transparent">
+                    <Border Name="Box" Width="16" Height="16" CornerRadius="4"
+                            Background="{DynamicResource FieldBg}" BorderBrush="{DynamicResource Line}"
+                            BorderThickness="1.5" VerticalAlignment="Center">
+                        <Path Name="Check" Width="9" Height="9" Stretch="Uniform"
+                              Data="M 0 5 L 3.5 8.5 L 9 1.5" Stroke="White" StrokeThickness="1.8"
+                              StrokeLineCap="Round" StrokeJoin="Round"
+                              IsVisible="False" VerticalAlignment="Center"
+                              HorizontalAlignment="Center"/>
+                    </Border>
+                    <ContentPresenter Margin="7,0,0,0" VerticalAlignment="Center"
+                                      Content="{TemplateBinding Content}"
+                                      ContentTemplate="{TemplateBinding ContentTemplate}"/>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="CheckBox:pointerover /template/ Border#Box">
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Border#Box">
+        <Setter Property="Background" Value="{DynamicResource Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+    </Style>
+    <Style Selector="CheckBox:checked /template/ Path#Check">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="CheckBox:disabled">
+        <Setter Property="Opacity" Value="0.4"/>
+    </Style>
+
+    <!-- ============ 滚动条（对应 WPF Controls.xaml 全局 ScrollBar：细身、透明轨道、圆角滑块、无按钮） ============ -->
+    <!-- WPF 滚动条需要时常驻；Avalonia Fluent 默认悬浮后自动隐藏，显式关闭 AllowAutoHide 对齐 -->
+    <Style Selector="ScrollViewer">
+        <Setter Property="AllowAutoHide" Value="False"/>
+    </Style>
+    <!-- 关键：Fluent ScrollBar 主题的 Template 设在 :vertical/:horizontal 伪类嵌套样式里
+         （Orientation 赋值时激活，晚于裸 ScrollBar 样式），覆盖必须用同名伪类选择器，
+         否则会被主题默认模板（14px 粗身 + 悬浮箭头按钮）反超 -->
+    <Style Selector="ScrollBar">
+        <Setter Property="Background" Value="Transparent"/>
+        <!-- 主题基础层 MinWidth/MinHeight=ScrollBarSize(14)，需归零让 10px 生效 -->
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="ScrollBar:vertical">
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="{TemplateBinding Background}">
+                    <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True"
+                           Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}"
+                           ViewportSize="{TemplateBinding ViewportSize}">
+                        <Track.DecreaseButton>
+                            <!-- Theme=null 屏蔽 Fluent RepeatButton 样式（MinHeight 会挤压滑块行程），透明模板保留轨道点击翻页 -->
+                            <RepeatButton Name="PART_DecreaseButton" Focusable="False" Theme="{x:Null}">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton Name="PART_IncreaseButton" Focusable="False" Theme="{x:Null}">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.IncreaseButton>
+                        <!-- Theme=null 屏蔽 FluentScrollBarThumb 主题（其 :pointerover/:pressed 嵌套样式会反超滑块配色） -->
+                        <Thumb Name="Thumb" Theme="{x:Null}">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="4" Margin="2,1"
+                                            Background="{TemplateBinding Background}"/>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="ScrollBar:horizontal">
+        <Setter Property="Height" Value="10"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <Grid Background="{TemplateBinding Background}">
+                    <Track Name="PART_Track" Orientation="Horizontal"
+                           Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}"
+                           Value="{TemplateBinding Value, Mode=TwoWay}"
+                           ViewportSize="{TemplateBinding ViewportSize}">
+                        <Track.DecreaseButton>
+                            <RepeatButton Name="PART_DecreaseButton" Focusable="False" Theme="{x:Null}">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.DecreaseButton>
+                        <Track.IncreaseButton>
+                            <RepeatButton Name="PART_IncreaseButton" Focusable="False" Theme="{x:Null}">
+                                <RepeatButton.Template>
+                                    <ControlTemplate>
+                                        <Border Background="Transparent"/>
+                                    </ControlTemplate>
+                                </RepeatButton.Template>
+                            </RepeatButton>
+                        </Track.IncreaseButton>
+                        <Thumb Name="Thumb" Theme="{x:Null}">
+                            <Thumb.Template>
+                                <ControlTemplate>
+                                    <Border CornerRadius="4" Margin="1,2"
+                                            Background="{TemplateBinding Background}"/>
+                                </ControlTemplate>
+                            </Thumb.Template>
+                        </Thumb>
+                    </Track>
+                </Grid>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <!-- 滑块底色走样式 Setter（模板内联值优先级高于样式，不能内联赋 Background）；
+         IsExpanded 变体对应主题 ^[IsExpanded=true] /template/ Thumb 的浅色覆盖 -->
+    <Style Selector="ScrollBar /template/ Thumb#Thumb">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="ScrollBar:pointerover /template/ Thumb#Thumb">
+        <Setter Property="Background" Value="{DynamicResource LineHover}"/>
+    </Style>
+    <Style Selector="ScrollBar[IsExpanded=true] /template/ Thumb#Thumb">
+        <Setter Property="Background" Value="{DynamicResource Line}"/>
+    </Style>
+    <Style Selector="ScrollBar[IsExpanded=true]:pointerover /template/ Thumb#Thumb">
+        <Setter Property="Background" Value="{DynamicResource LineHover}"/>
+    </Style>
+
+    <!-- 日志列表行：紧凑排布（对应 WPF ListBoxItem 默认密度） -->
+    <Style Selector="ListBox.logList ListBoxItem">
+        <Setter Property="Padding" Value="4,2"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <!-- ============ ToolTip（对齐 WPF 系统提示：白底细灰边、深色 12 号字，替换 Fluent 默认深色气泡） ============ -->
+    <Style Selector="ToolTip">
+        <Setter Property="Background" Value="{DynamicResource DropdownBg}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontFamily" Value="Segoe UI"/>
+        <Setter Property="Padding" Value="6,3"/>
+        <Setter Property="CornerRadius" Value="3"/>
+        <Setter Property="MinHeight" Value="0"/>
+    </Style>
+
+    <!-- ============ 梯形图元件类型选项行（LadderTypeOptionTemplate 内元素的派生样式） ============ -->
+    <!-- 清除项（Key 为空）：整行淡化、叉号改红（对应 WPF DataTemplate.Triggers） -->
+    <Style Selector="Grid.ladderOption.clear TextBlock.optionLabel">
+        <Setter Property="Foreground" Value="{DynamicResource InkMuted}"/>
+    </Style>
+    <Style Selector="Grid.ladderOption.clear Path.optionIcon">
+        <Setter Property="Stroke" Value="{DynamicResource Danger}"/>
+    </Style>
+
+    <!-- ============ 右键快速菜单（对应 WPF LadderPickMenu/LadderPickMenuItem） ============ -->
+    <!-- 菜单容器：v1 沿用 Fluent ContextMenu 模板，仅覆写底色/描边/宽度 -->
+    <Style Selector="ContextMenu.ladderPickMenu">
+        <Setter Property="Background" Value="{DynamicResource DropdownBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+        <Setter Property="MinWidth" Value="216"/>
+    </Style>
+
+    <!-- 菜单项：图标+名称行、悬停圆角高亮、按分组显示分隔线；
+         同时匹配 ItemsSource 自动生成的容器（ContextMenu.ladderPickMenu 下的裸 MenuItem） -->
+    <Style Selector="MenuItem.ladderPick, ContextMenu.ladderPickMenu MenuItem">
+        <Setter Property="Header" Value="{Binding}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="Command"
+                Value="{Binding DataContext.PickKindCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+        <Setter Property="CommandParameter" Value="{Binding Key}"/>
+        <Setter Property="Template">
+            <ControlTemplate>
+                <StackPanel>
+                    <Border Name="Sep" Height="1" Margin="10,4" Background="{DynamicResource Divider}"
+                            IsVisible="{Binding ShowSeparator}"/>
+                    <Border Name="Bd" CornerRadius="5" Padding="10,6" Background="Transparent">
+                        <ContentPresenter Name="PART_HeaderPresenter" Content="{TemplateBinding Header}"
+                                          ContentTemplate="{StaticResource LadderTypeOptionTemplate}"
+                                          VerticalAlignment="Center"/>
+                    </Border>
+                </StackPanel>
+            </ControlTemplate>
+        </Setter>
+    </Style>
+    <Style Selector="MenuItem.ladderPick:pointerover /template/ Border#Bd, ContextMenu.ladderPickMenu MenuItem:pointerover /template/ Border#Bd">
+        <Setter Property="Background" Value="{DynamicResource HoverBg}"/>
+    </Style>
+
+</Styles>

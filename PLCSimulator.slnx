@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/PLCSimulator.App/PLCSimulator.App.csproj" />
+    <Project Path="src/PLCSimulator.App.Avalonia/PLCSimulator.App.Avalonia.csproj" />
     <Project Path="src/PLCSimulator.Core/PLCSimulator.Core.csproj" />
   </Folder>
   <Project Path="McpChatDemo/McpChatDemo.csproj" />
