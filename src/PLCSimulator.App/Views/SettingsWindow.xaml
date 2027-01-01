@@ -414,7 +414,7 @@
                         </StackPanel>
                         <TextBox Grid.Row="2" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{Binding Panel.InputCountText, UpdateSourceTrigger=LostFocus}"
                                  TextAlignment="Center" ToolTip="离散输入点位数（1~256），修改自动生效"/>
                         <TextBox Grid.Row="2" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
@@ -429,7 +429,7 @@
                         </StackPanel>
                         <TextBox Grid.Row="4" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{Binding Panel.OutputCountText, UpdateSourceTrigger=LostFocus}"
                                  TextAlignment="Center" ToolTip="线圈点位数（1~256），修改自动生效"/>
                         <TextBox Grid.Row="4" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
@@ -444,7 +444,7 @@
                         </StackPanel>
                         <TextBox Grid.Row="6" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.IrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{Binding Panel.IrCountText, UpdateSourceTrigger=LostFocus}"
                                  TextAlignment="Center" ToolTip="输入寄存器数量（1~256），修改自动生效"/>
                         <TextBox Grid.Row="6" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
@@ -459,7 +459,7 @@
                         </StackPanel>
                         <TextBox Grid.Row="8" Grid.Column="1" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Digits"
-                                 Text="{Binding Panel.HrCountText, UpdateSourceTrigger=PropertyChanged}"
+                                 Text="{Binding Panel.HrCountText, UpdateSourceTrigger=LostFocus}"
                                  TextAlignment="Center" ToolTip="保持寄存器数量（1~256），修改自动生效"/>
                         <TextBox Grid.Row="8" Grid.Column="3" Height="30" Padding="8,0"
                                  views:NumericTextInputFilter.Mode="Letters"
