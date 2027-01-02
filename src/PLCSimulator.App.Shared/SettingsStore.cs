@@ -131,9 +131,6 @@ public static class SettingsStore
         /// <summary>底部日志区是否收起（false=展开，默认）。</summary>
         public bool LogCollapsed { get; set; }
 
-        /// <summary>梯形图 保存/载入 XML 对话框上次使用的目录；null 表示未记录（首次默认"文档"目录）。</summary>
-        public string? LadderDialogDir { get; set; }
-
         /// <summary>面板点位配置（原 panel.json 内容，已合并入 settings.json）。</summary>
         public PanelConfig? Panel { get; set; }
 

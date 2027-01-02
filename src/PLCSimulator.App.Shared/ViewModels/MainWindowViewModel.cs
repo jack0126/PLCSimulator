@@ -24,7 +24,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         _shutdownApplication = shutdownApplication;
         Panel = new PanelViewModel(_store, this, this, dialogs, SaveSettings);
         // 梯形图集合列表与扫描引擎由 LadderViewModel 创建（引擎直接扫描该列表）
-        Ladder = new LadderViewModel(_store, this, dialogs, SaveSettings);
+        Ladder = new LadderViewModel(_store, this, dialogs);
         LadderEngine = Ladder.Engine;
         // Lua 脚本引擎与单脚本模型由 ScriptViewModel 创建，随主启停联动
         Script = new ScriptViewModel(_store, this, SaveSettings);
@@ -436,7 +436,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             Script.Enabled = s.ScriptEnabled; // 启用状态仍随 settings.json 持久化，唯一开关在脚本页顶部
             Mcp.ApplySavedSettings(s.McpEnabled, s.McpListenLocalOnly);
             LogCollapsed = s.LogCollapsed;
-            Ladder.LastXmlDir = s.LadderDialogDir;
             Rtu.SelectedComPort = rtu.SelectedComPort; // 可用性由随后的 RefreshPorts 校验回退
             if (Rtu.BaudRates.Contains(rtu.SelectedBaudRate))
             {
@@ -556,7 +555,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             McpEnabled = Mcp.Enabled,
             McpListenLocalOnly = Mcp.ListenLocalOnly,
             LogCollapsed = LogCollapsed,
-            LadderDialogDir = Ladder.LastXmlDir,
             Panel = Panel.CaptureConfig(),
         });
     }

@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PLCSimulator.Core.Data;
 using PLCSimulator.Core.Ladder;
@@ -8,12 +9,12 @@ namespace PLCSimulator.App.ViewModels;
 /// <summary>
 /// 梯形图视图模型：维护具名集合列表（新建/删除/重命名/切换打开），表格化编辑当前集合的梯级，
 /// 启停扫描引擎（所有集合同时参与扫描）、XML 文件存取、导通状态回显。
-/// 集合编辑/重命名只标记未保存（IsDirty），由列表项出现的"保存"按钮手动持久化到
+/// 集合编辑/重命名只标记未保存（IsDirty，列表项名称前显示星号），由梯级工具栏的"保存"按钮手动持久化到
 /// %AppData%\PLCSimulator\Ladders\&lt;集合名&gt;.xml（启动时自动载入）。
 /// 扫描随主窗口"启动/停止"联动；引擎运行期间锁定结构与集合编辑（运行中锁定地址）。
 /// 本类按职责拆分为多个 partial 文件：集合与持久化（LadderViewModel.Collections.cs）、
 /// 变量定义区（LadderViewModel.Variables.cs）、梯级编辑（LadderViewModel.Rungs.cs）、
-/// 单元格编辑（LadderViewModel.CellEditing.cs）、XML 文件存取（LadderViewModel.XmlIO.cs）；
+/// 单元格编辑（LadderViewModel.CellEditing.cs）；
 /// 单元格/梯级/集合的 VM 类型见同目录 LadderCellViewModel / LadderRungViewModel / LadderCollectionViewModel。
 /// </summary>
 public partial class LadderViewModel : ObservableObject
@@ -22,7 +23,6 @@ public partial class LadderViewModel : ObservableObject
     private readonly List<LadderProgram> _programs;
     private readonly IStatusReporter _reporter;
     private readonly IDialogService _dialogs;
-    private readonly Action? _saveSettings;
 
     /// <summary>集合列表（引擎扫描对象，与 Collections 同步增删）。</summary>
     public IReadOnlyList<LadderProgram> Programs => _programs;
@@ -43,13 +43,39 @@ public partial class LadderViewModel : ObservableObject
     /// <summary>当前选中集合（切换即重建梯级表格）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection))]
+    [NotifyPropertyChangedFor(nameof(CanSaveSelected))]
     private LadderCollectionViewModel? _selectedCollection;
+
+    /// <summary>当前挂接脏标记监听的原选中集合（订阅其 IsDirty 变化以刷新 CanSaveSelected）。</summary>
+    private LadderCollectionViewModel? _dirtyWatched;
 
     partial void OnSelectedCollectionChanged(LadderCollectionViewModel? value)
     {
+        if (_dirtyWatched is { } old)
+        {
+            old.PropertyChanged -= OnWatchedCollectionDirtyChanged;
+        }
+        _dirtyWatched = value;
+        if (value is { } item)
+        {
+            item.PropertyChanged += OnWatchedCollectionDirtyChanged;
+        }
+        ReloadCommand.NotifyCanExecuteChanged();
         RebuildRungs();
         RebuildVariables();
     }
+
+    private void OnWatchedCollectionDirtyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LadderCollectionViewModel.IsDirty))
+        {
+            OnPropertyChanged(nameof(CanSaveSelected));
+            ReloadCommand.NotifyCanExecuteChanged();
+        }
+    }
+
+    /// <summary>当前选中集合是否有未保存修改（工具栏"保存"按钮常显，仅可保存时启用）。</summary>
+    public bool CanSaveSelected => SelectedCollection?.IsDirty == true;
 
     /// <summary>是否已选中集合（控制增删梯级等命令可用性）。</summary>
     public bool HasSelection => SelectedCollection is not null;
@@ -58,7 +84,6 @@ public partial class LadderViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddRungCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteRungCommand))]
-    [NotifyCanExecuteChangedFor(nameof(LoadXmlCommand))]
     [NotifyCanExecuteChangedFor(nameof(ReloadCommand))]
     [NotifyCanExecuteChangedFor(nameof(NewCollectionCommand))]
     [NotifyCanExecuteChangedFor(nameof(DeleteCollectionCommand))]
@@ -72,15 +97,13 @@ public partial class LadderViewModel : ObservableObject
     [ObservableProperty]
     private string _scanInfoText = $"扫描周期 {LadderEngine.TickMs}ms";
 
-    /// <summary>创建扫描引擎与共享集合列表，并订阅梯级故障自动停用提示。
-    /// saveSettings：目录记忆等轻量设置的持久化回调（选择 XML 文件后触发）。</summary>
-    public LadderViewModel(PlcDataStore store, IStatusReporter reporter, IDialogService dialogs, Action? saveSettings = null)
+    /// <summary>创建扫描引擎与共享集合列表，并订阅梯级故障自动停用提示。</summary>
+    public LadderViewModel(PlcDataStore store, IStatusReporter reporter, IDialogService dialogs)
     {
         _programs = [];
         _engine = new LadderEngine(store, _programs);
         _reporter = reporter;
         _dialogs = dialogs;
-        _saveSettings = saveSettings;
         _engine.RungFaulted += (programIndex, rungIndex, ex) =>
         {
             string name = programIndex < Collections.Count ? Collections[programIndex].Name : $"集合{programIndex + 1}";

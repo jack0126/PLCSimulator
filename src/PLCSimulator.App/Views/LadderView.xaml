@@ -184,21 +184,23 @@
                             </StackPanel>
                         </Button>
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom">
-                        <TextBlock Text="集合名称" FontSize="12" Margin="0,0,0,3"
-                                   Foreground="{DynamicResource InkMuted}"/>
-                        <TextBox Padding="4,3" ToolTip="修改选中集合名称（失焦生效，点击集合项的保存按钮后写入 XML）"
-                                 IsEnabled="{Binding HasSelection}"
-                                 Text="{Binding SelectedCollection.Name, UpdateSourceTrigger=LostFocus}"/>
-                    </StackPanel>
                     <ListBox ItemsSource="{Binding Collections}" SelectedItem="{Binding SelectedCollection}"
-                             Background="Transparent" BorderBrush="{DynamicResource GridLine}" BorderThickness="1" Margin="0,8"
+                             Background="Transparent" BorderBrush="{DynamicResource GridLine}" BorderThickness="1" Margin="0,8,0,0"
                              Foreground="{DynamicResource Ink}"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <!-- F2 触发当前选中集合的重命名（与双击同一命令，不传参由命令回退到选中项） -->
+                        <ListBox.InputBindings>
+                            <KeyBinding Key="F2" Command="{Binding RenameCollectionCommand}"/>
+                        </ListBox.InputBindings>
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem">
                                 <Setter Property="Padding" Value="0"/>
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                <!-- 双击集合项弹出重命名输入框（运行中命令禁用） -->
+                                <Setter Property="b:DoubleClickBehavior.Command"
+                                        Value="{Binding DataContext.RenameCollectionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"/>
+                                <Setter Property="b:DoubleClickBehavior.CommandParameter" Value="{Binding}"/>
+                                <Setter Property="ToolTip" Value="双击或按 F2 重命名该集合（点击工具栏的保存按钮后写入 XML）"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="ListBoxItem">
@@ -221,26 +223,70 @@
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <!-- 名称右侧的"保存"按钮：集合内容有修改（IsDirty）时出现，点击才落盘 -->
-                                <DockPanel>
-                                    <Button DockPanel.Dock="Right" VerticalContentAlignment="Center"
-                                            Command="{Binding DataContext.SaveCollectionCommand, RelativeSource={RelativeSource AncestorType=ListBox}}"
-                                            CommandParameter="{Binding}"
-                                            Padding="5,0" FontSize="12" Margin="2,0,0,0"
-                                            ToolTip="保存该集合的修改到 XML"
-                                            Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}">保存</Button>
+                                <!-- 集合有未保存修改（IsDirty）时名称前显示星号，落盘改由右侧工具栏"保存"按钮触发 -->
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="*" Margin="0,0,2,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Accent}" FontWeight="Bold"
+                                               Visibility="{Binding IsDirty, Converter={StaticResource BoolToVis}}"/>
                                     <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                                </DockPanel>
+                                </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
                 </DockPanel>
             </Border>
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <!-- 右端：扫描周期信息（设定周期；运行中含实测平均耗时） -->
-                <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="14"
-                           Foreground="{DynamicResource InkMuted}" Text="{Binding ScanInfoText}"/>
+                <!-- 右端：扫描状态胶囊（内含扫描周期信息：设定周期；运行中含实测平均耗时） -->
+                <Border DockPanel.Dock="Right" CornerRadius="11" Padding="10,3" VerticalAlignment="Center"
+                        Background="{DynamicResource StatusIdleBg}" BorderBrush="{DynamicResource StatusIdleBorder}" BorderThickness="1">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="8" Height="8" Margin="0,0,6,0">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
+                                            <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock FontSize="14" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <!-- 默认文案必须走 Setter：本地 Text 属性会压过 Style 触发器导致不更新 -->
+                                    <Setter Property="Text" Value="扫描停止"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
+                                            <Setter Property="Text" Value="扫描运行中"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <Border Width="1" Height="12" Margin="8,0" VerticalAlignment="Center"
+                                Background="{DynamicResource StatusIdleBorder}"/>
+                        <TextBlock FontSize="14" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource InkMuted}" Text="{Binding ScanInfoText}"/>
+                    </StackPanel>
+                </Border>
                 <StackPanel Orientation="Horizontal">
+                    <Button Command="{Binding SaveCollectionCommand}" Padding="12,5" Margin="0,0,8,0"
+                            IsEnabled="{Binding CanSaveSelected}"
+                            ToolTip="保存当前选中集合的修改到 XML">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 保存集合" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding ReloadCommand}" Padding="12,5" Margin="0,0,8,0"
+                            ToolTip="撤消集合：从 Ladders 目录已保存的文件恢复当前集合，丢弃未保存的修改">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 撤消集合" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                     <Button Command="{Binding AddRungCommand}" Padding="12,5">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
@@ -253,55 +299,6 @@
                             <TextBlock Text=" 删除梯级" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
-                    <Button Command="{Binding SaveXmlCommand}" Padding="12,5" Margin="16,0,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 保存 XML" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{Binding LoadXmlCommand}" Padding="12,5" Margin="8,0,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8B5;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 载入 XML" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button Command="{Binding ReloadCommand}" Padding="12,5" Margin="8,0,0,0"
-                            ToolTip="从 Ladders 目录的文件重新载入当前集合，丢弃未保存的修改">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 重新载入" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Border CornerRadius="11" Padding="10,3" Margin="20,0,0,0" VerticalAlignment="Center"
-                            Background="{DynamicResource StatusIdleBg}" BorderBrush="{DynamicResource StatusIdleBorder}" BorderThickness="1">
-                        <StackPanel Orientation="Horizontal">
-                            <Ellipse Width="8" Height="8" Margin="0,0,6,0">
-                                <Ellipse.Style>
-                                    <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="{DynamicResource StatusIdleDot}"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
-                                                <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Ellipse.Style>
-                            </Ellipse>
-                            <TextBlock FontSize="14" VerticalAlignment="Center">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <!-- 默认文案必须走 Setter：本地 Text 属性会压过 Style 触发器导致不更新 -->
-                                        <Setter Property="Text" Value="扫描停止"/>
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsEngineRunning}" Value="True">
-                                                <Setter Property="Text" Value="扫描运行中"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </StackPanel>
-                    </Border>
                 </StackPanel>
             </DockPanel>
             <!-- 底部：变量定义区（声明行常驻，列表随"收起/展开"上下收缩），启动时从 0xF000 起分配真实地址 -->
@@ -492,7 +489,7 @@
                             <!-- 右母线 -->
                             <Border Width="3" Height="44" CornerRadius="1.5" VerticalAlignment="Center"
                                     Background="{DynamicResource Accent}" Opacity="0.85"/>
-                            <!-- 梯级说明：右母线右侧的行说明文字，点击集合"保存"按钮后随 XML 持久化 -->
+                            <!-- 梯级说明：右母线右侧的行说明文字，点击工具栏"保存"按钮后随 XML 持久化 -->
                             <Grid>
                                 <!-- 梯级说明：默认只读且不可聚焦，双击进入编辑，失焦恢复只读 -->
                                 <TextBox x:Name="CommentBox" Width="190" VerticalAlignment="Center" Padding="4,3"

@@ -20,6 +20,9 @@ public sealed class DialogService(Window owner) : IDialogService
     public void Alert(string message, string title, ConfirmKind kind)
         => Pump(MessageDialog.ShowOkAsync(owner, message, title, kind));
 
+    public string? Prompt(string title, string message, string initialValue)
+        => Pump(new InputDialog(title, message, initialValue).ShowDialog<string?>(owner));
+
     public string? PickSavePath(string filter, string fileName, string initialDir)
     {
         if (owner.StorageProvider is not { CanSave: true } provider) return null;

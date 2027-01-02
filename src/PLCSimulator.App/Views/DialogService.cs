@@ -18,6 +18,12 @@ public sealed class DialogService(Window owner) : IDialogService
         MessageBox.Show(owner, message, title, MessageBoxButton.OK, image);
     }
 
+    public string? Prompt(string title, string message, string initialValue)
+    {
+        var dialog = new InputDialog(title, message, initialValue) { Owner = owner };
+        return dialog.ShowDialog() == true ? dialog.Value : null;
+    }
+
     public string? PickSavePath(string filter, string fileName, string initialDir)
     {
         // Microsoft.Win32 文件对话框无 Owner 属性，模态归属由当前活动窗口决定（与既有行为一致）

@@ -100,9 +100,50 @@ public partial class LadderViewModel
         _reporter.Report($"已删除集合「{removed}」");
     }
 
-    /// <summary>重新载入：把当前选中集合从其已保存的文件（Ladders\&lt;已保存名&gt;.xml）重新读入，
-    /// 丢弃全部未保存修改（含未保存的改名，集合名一并恢复为文件名）；引擎运行中不可用。</summary>
+    /// <summary>双击左侧集合列表项（或列表聚焦时按 F2）触发的重命名：弹出输入框（预填当前名），确认并校验后写回 Name——
+    /// 经 onRenamed 标记未保存（列表项显示星号），点击"保存"按钮后才改名落盘；取消、空名不改，
+    /// 新名与其他集合共用落盘文件名（含非法文件名字符归一后）或磁盘上已有同名文件时拒绝，避免保存时互相覆盖。</summary>
     [RelayCommand(CanExecute = nameof(CanEditStructure))]
+    private void RenameCollection(LadderCollectionViewModel? item)
+    {
+        item ??= SelectedCollection;
+        if (item is null)
+        {
+            _reporter.Report("请先选中要重命名的集合");
+            return;
+        }
+        string? name = _dialogs.Prompt("重命名集合", "为集合输入新名称", item.Name);
+        if (string.IsNullOrWhiteSpace(name) || name == item.Name)
+        {
+            return;
+        }
+        string? fileName = LadderStore.ToFileName(name);
+        if (fileName is null)
+        {
+            _reporter.Report($"改名未生效：集合名「{name}」不含有效文件名字符，无法写入 Ladders 目录");
+            return;
+        }
+        var conflict = Collections.FirstOrDefault(c => c != item
+            && string.Equals(LadderStore.ToFileName(c.Name), fileName, StringComparison.OrdinalIgnoreCase));
+        if (conflict is not null)
+        {
+            _reporter.Report($"改名未生效：已存在集合「{conflict.Name}」共用文件 {fileName}.xml，保存时会互相覆盖，请换一个名称");
+            return;
+        }
+        if (!string.Equals(fileName, item.SavedName, StringComparison.OrdinalIgnoreCase)
+            && File.Exists(Path.Combine(LadderStore.Folder, fileName + ".xml")))
+        {
+            _reporter.Report($"改名未生效：Ladders\\{fileName}.xml 已存在（可能对应启动时解析失败保留的集合），请换一个名称");
+            return;
+        }
+        string old = item.Name;
+        item.Name = name;
+        _reporter.Report($"集合「{old}」已改名为「{name}」，点击「保存」后写入 XML");
+    }
+
+    /// <summary>重新载入：把当前选中集合从其已保存的文件（Ladders\&lt;已保存名&gt;.xml）重新读入，
+    /// 丢弃全部未保存修改（含未保存的改名，集合名一并恢复为文件名）；引擎运行中或无未保存修改时不可用。</summary>
+    [RelayCommand(CanExecute = nameof(CanReloadSelected))]
     private void Reload()
     {
         if (SelectedCollection is not { } item)
@@ -157,6 +198,9 @@ public partial class LadderViewModel
         item.IsDirty = false;
         _reporter.Report($"已从 {path} 重新载入集合「{item.Name}」（{current.Rungs.Count} 个梯级 / {current.Variables.Count} 个变量）");
     }
+
+    /// <summary>撤消集合可用条件：与「保存集合」一致——非运行期且当前选中集合有未保存修改（无修改则无内容可撤消）。</summary>
+    private bool CanReloadSelected() => CanEditStructure() && SelectedCollection?.IsDirty == true;
 
     /// <summary>连通性校验失败的统一取消处理：弹窗逐条列出原因并报告取消摘要，返回是否已取消。
     /// 保存/导出/启动预检各入口共用，保证提示格式一致。</summary>

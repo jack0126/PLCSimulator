@@ -15,6 +15,9 @@ public interface IDialogService
     /// <summary>仅含"确定"按钮的提示框：kind 决定图标（Warning 警告，否则信息）。</summary>
     void Alert(string message, string title, ConfirmKind kind);
 
+    /// <summary>单行文本输入对话框（如集合重命名）：返回确认后去除首尾空白的输入文本（取消返回 null）。</summary>
+    string? Prompt(string title, string message, string initialValue);
+
     /// <summary>保存文件对话框：输入筛选器、默认文件名、初始目录（空串表示不指定），返回所选完整路径（取消返回 null）。</summary>
     string? PickSavePath(string filter, string fileName, string initialDir);
 
