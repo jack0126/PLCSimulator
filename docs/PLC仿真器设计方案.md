@@ -1,6 +1,6 @@
 # PLCSimulator · PLC 仿真器设计方案（C# / Avalonia）
 
-> 版本：v1.14（v1.1.1：字号三档规范与 Avalonia 视觉/主题修复）　日期：2027-01-01　状态：v1.1.1 已实现（含 Avalonia 迁移）
+> 版本：v1.15（未发布：Lua 脚本引擎）　日期：2027-01-02　状态：v1.1.1 已发布（含 Avalonia 迁移）；未发布改动已实现——Lua 脚本引擎、配置按钮 ToolTip 文案
 
 ## 1. 产品定位
 
@@ -18,6 +18,7 @@
 - **四区寄存器模型**：线圈 0x / 离散输入 1x / 输入寄存器 3x / 保持寄存器 4x（每区固定 65536 点）
 - **手动编辑**：四区表格与面板直接改值，寄存器多视图（十进制/HEX/可点击二进制/浮点）；面板页一键复位四区数据
 - **梯形图（基础位逻辑）**：表格化编辑器按梯级组织触点与线圈，支持常开/常闭/上升沿/下降沿触点、比较元件、能流取反/能流逻辑或，线圈/置位/复位/赋值/运算线圈（add/sub/mul/div/mod）与位运算线圈（and/or/xor，16 位无符号）；**自定义变量**（集合内声明 `$名`，启动时从 0xF000 起自动分配真实地址）；梯级拖拽排序与元件拖拽移动；具名集合管理（手动"保存"落盘）、全部集合同时参与 50ms 扫描（随主窗口"启动/停止"联动，配置页可整体启用/停用），运行中实时高亮导通路径
+- **Lua 脚本**（MoonSharp 硬沙箱引擎，见 4.12）：脚本页编辑 `scripts.lua`，`read_port`/`write_port` 四区读写（di/ir 为模拟传感器侧写入口）、`subscribe_port` 端口变化事件驱动订阅、`wait_ms` 节拍控制、`print` 输出脚本控制台；随主"启动/停止"联动，执行异常自动停用单脚本
 - **面板页**：X/Y 指示灯面板模拟现场按钮与信号灯，点击翻转，双击弹出端口编辑对话框（X/Y 通断值与说明、IR/HR 数值与说明统一编辑），各点位可设端口说明（服务运行中锁定），支持一键弹出到独立窗口调试（关闭后自动迁回面板页），直观演示联调效果
 - **报文级通讯日志**：hex 帧收发记录（RX/TX 着色），另有 MCP 连接与调用日志，联调排障必备
 - **快照持久化**：四区值（稀疏）一键保存/载入（全量还原）
@@ -62,7 +63,7 @@
 
 关键设计原则：
 
-- **数据区是唯一状态源**：通信服务、梯形图引擎、UI、MCP 工具四方围绕它读写，彼此完全解耦
+- **数据区是唯一状态源**：通信服务、梯形图引擎、Lua 脚本引擎、UI、MCP 工具各方围绕它读写，彼此完全解耦；Lua 脚本经 `read_port`/`write_port` 访问数据区，写入口值变化经 `PortChanged` 事件驱动脚本订阅回调
 - **Core 与 UI 严格分离**：`PLCSimulator.Core` 为纯逻辑库（net8.0，仅依赖 System.IO.Ports，零 UI 依赖），协议栈可被控制台程序复用；UI 层再分三块——`PLCSimulator.App.Shared`（net8.0：ViewModels、MCP 服务、设置/梯形图存取等 UI 无关逻辑）、`PLCSimulator.App.Avalonia`（net8.0，Avalonia 12.1.2 主入口）与 `PLCSimulator.App`（net8.0-windows，WPF 遗留并行入口），双应用工程引用同一份共享代码（另经包传递引用 ASP.NET Core 框架承载 MCP 服务）
 - **ViewModel 层零 UI 框架依赖**（置于 App.Shared，双入口复用）：MessageBox/文件对话框/编辑窗口全部经委托或 `IDialogService` 注入，UI 线程派发经 `UiDispatcher` 抽象（各入口启动最早阶段 `Platform.Register()` 注册平台实现），每个页面有独立 ViewModel
 - 主数据通路：上位机 → Modbus 服务 → 数据区（绿色焦点链路）
@@ -77,6 +78,7 @@
 | MQTT 客户端 | MQTTnet **4.3.7.1207**（Core 传递引用） | 事实标准的 .NET MQTT 库（MIT）；锁 4.x——5.x API 大改且托管客户端拆分到扩展包，4.3.7 原生客户端 + 事件重连已满足 |
 | OPC UA 服务器 | OPCFoundation.NetStandard.Opc.Ua.Server **1.5.378.210**（Core 传递引用，MIT） | OPC 基金会参考栈（net8.0 目标）；锁 1.5.x——2.x API 大改；仅开放 SecurityPolicy None + 匿名，服务端仍需自签应用证书做域名校验（见 4.6） |
 | EtherNet/IP | **自研**（约 700 行，无新依赖） | 生态无 MIT 纯 .NET 服务端库（ethernetip 仅低质 1.0.0、libplctag GPL、HslCommunication 商业）；封装层 + CIP 显式消息子集简单明确，与 Modbus 协议栈自研先例一致（见 4.7） |
+| Lua 脚本引擎 | MoonSharp **2.0.0**（Core 引用，MIT） | 成熟 .NET Lua 解释器；`Preset_HardSandbox` 白名单沙箱开箱即用，不加载 io/os/require/load、无 CLR 互操作——脚本无文件/网络/系统访问能力（见 4.12） |
 | MCP | ModelContextProtocol.AspNetCore **1.4.2** | 官方 C# SDK；net8 必须锁 1.x（2.x 起仅支持 net10），运行需本机 ASP.NET Core 8 运行时 |
 | 序列化 | System.Text.Json + XML | 快照/设置持久化用 JSON；梯形图存取用 XML |
 | 串口 | System.IO.Ports 8.0.0 | 官方 NuGet 包 |
@@ -313,8 +315,9 @@ public sealed class PlcDataStore
 | 快照 JSON（用户选择路径） | 四区**非零值稀疏存储**（`SnapshotService`） | 工具栏"保存快照/载入快照" |
 | 梯形图 XML（用户选择路径） | 梯形图集合（变量声明 + 梯级/元件） | 梯形图页"保存 XML / 载入 XML"（文件对话框过滤 *.xml，上次目录随 settings.json 记忆，默认"文档"目录） |
 | `Ladders\<集合名>.xml`（%AppData%\PLCSimulator） | 梯形图集合**手动保存**，每集合一个文件 | 编辑仅标记未保存（列表项"保存"按钮/关窗提示/设置导入导出前校验），启动时全部载入 |
-| `settings.json`（%AppData%\PLCSimulator） | 主题（Theme，Light/Dark）、**通讯通道按节持久化**（`ModbusTcp` 节：启用、端口、仅本机；`ModbusRtu` 节：启用、串口参数与上次选择；`Mqtt` 节：启用、broker 地址/端口、客户端 ID、topic 前缀、发布间隔、用户名/密码、内置 broker（启用/监听端口/仅本机）；`OpcUa` 节：启用、端口、仅本机；`Enip` 节：启用、端口、仅本机；新增通讯方式追加自己的节）、梯形图启用开关、MCP（启用、仅本机）、日志区收起状态、梯形图 XML 对话框目录、面板点位数量、区前缀与端口说明（`Panel` 节：`InputPrefix`/`OutputPrefix`/`IrPrefix`/`HrPrefix` 默认 X/Y/IR/HR，旧配置缺省自动取默认；`XLabels`/`YLabels`/`IrLabels`/`HrLabels`，采集与回填统一去首尾空白） | 变更即时或关窗时自动保存（临时文件 + `File.Move` 原子替换）；旧版 `panel.json` 首次启动自动迁移到 `Panel` 节；旧版扁平连接字段（PortText/ListenLocalOnly/RtuEnabled/Selected*）经 `JsonExtensionData` 收集后一次性迁移进对应通道节；theme.txt 已废弃 |
-| 设置导出 zip（用户选择路径） | settings.json + Ladders 目录整体打包 | 工具栏设置菜单"导出设置"；"导入设置"解压到配置目录暂存文件夹 `_will_be_import_settings_`，**重启应用时整体替换配置目录**（导入后本会话跳过设置回写） |
+| `scripts.lua`（%AppData%\PLCSimulator） | Lua 脚本代码（单文件，脚本页"保存"按钮落盘） | 临时文件 + `File.Move(overwrite)` 原子替换；首次启动无文件时落盘示例代码；设置导出前自动落盘 |
+| `settings.json`（%AppData%\PLCSimulator） | 主题（Theme，Light/Dark）、**通讯通道按节持久化**（`ModbusTcp` 节：启用、端口、仅本机；`ModbusRtu` 节：启用、串口参数与上次选择；`Mqtt` 节：启用、broker 地址/端口、客户端 ID、topic 前缀、发布间隔、用户名/密码、内置 broker（启用/监听端口/仅本机）；`OpcUa` 节：启用、端口、仅本机；`Enip` 节：启用、端口、仅本机；新增通讯方式追加自己的节）、梯形图启用开关、**Lua 脚本启用开关（`ScriptEnabled`，唯一开关在脚本页顶部，配置页不设卡片）**、MCP（启用、仅本机）、日志区收起状态、梯形图 XML 对话框目录、面板点位数量、区前缀与端口说明（`Panel` 节：`InputPrefix`/`OutputPrefix`/`IrPrefix`/`HrPrefix` 默认 X/Y/IR/HR，旧配置缺省自动取默认；`XLabels`/`YLabels`/`IrLabels`/`HrLabels`，采集与回填统一去首尾空白） | 变更即时或关窗时自动保存（临时文件 + `File.Move` 原子替换）；旧版 `panel.json` 首次启动自动迁移到 `Panel` 节；旧版扁平连接字段（PortText/ListenLocalOnly/RtuEnabled/Selected*）经 `JsonExtensionData` 收集后一次性迁移进对应通道节；theme.txt 已废弃 |
+| 设置导出 zip（用户选择路径） | settings.json + Ladders 目录 + scripts.lua 整体打包 | 工具栏设置菜单"导出设置"；"导入设置"解压到配置目录暂存文件夹 `_will_be_import_settings_`，**重启应用时整体替换配置目录**（导入后本会话跳过设置回写；导入校验接受 settings.json / Ladders/ 前缀 / scripts.lua 任一存在） |
 
 - 快照载入为**全量还原**：先将四区全部清零再写入快照条目（稀疏存储只记录非零值，未覆盖的地址即为 0）；选文件后弹确认框（引擎运行中附梯级回写提示）；地址越界条目忽略，校验错误以文本汇总提示；旧快照附带的 `rules` 字段被忽略
 
@@ -324,15 +327,16 @@ public sealed class PlcDataStore
 ┌────────────────────────────────────────────────────────────────┐
 │ [S] PLCSimulator  [▶启动][■停止] │ [⚙配置][💾保存快照][📂载入快照] │主题▾│ ● 运行状态 │
 ├────────────────────────────────────────────────────────────────┤
-│ Tab: 面板 | 梯形图 | MCP服务 | 线圈 | 离散输入 | 输入寄存器 | 保持寄存器 │
+│ Tab: 面板 | 梯形图 | 脚本 | MCP服务 | 线圈 | 离散输入 | 输入寄存器 | 保持寄存器 │
 │  面板页：X 输入灯(点击翻转) │ 设备面板 + IR/HR 数码显示(双击编辑) + 复位按钮 │ Y 输出灯 │
 │  表格页：地址│值│HEX│二进制(可逐位点击)│浮点 + 分页栏（起始地址/每页行数/翻页跳转）│
 │  梯形图页：左侧集合列表(未保存显示"保存"按钮) + 添加/删除梯级/保存载入XML/重新载入，│
 │           扫描随主启动/停止，每行 [启用] #N ─┤ ├─┤/├─…──( )── 母线，运行中绿色高亮，│
 │           梯级/元件支持拖拽，底部变量定义区（默认收起，声明 $变量）              │
+│  脚本页：工具条(启用勾选+保存+状态胶囊+「?」API速查) + 圆角代码编辑器(scripts.lua) │
 │  MCP页：状态胶囊 + 接入地址（Streamable HTTP / 旧版 SSE 各一）+ 接入说明 │
 ├────────────────────────────────────────────────────────────────┤
-│ 日志区：[通讯日志|MCP 日志]卡片 + [⇕收起]│ 12:01:03.123 [RX] 01 03 00 00 00 0A … │
+│ 日志区：[通讯日志|MCP 日志|脚本控制台]卡片 + [⇕收起]│ 12:01:03.123 [RX] 01 03 00 00 00 0A … │
 ├────────────────────────────────────────────────────────────────┤
 │ RX 123 · TX 122 · CRC错误 0        （提示行：锁定拒绝等操作反馈，靠右） │
 └────────────────────────────────────────────────────────────────┘
@@ -346,11 +350,24 @@ UI 原则：
 - 寄存器表格支持行内编辑（附加属性跟踪编辑态，编辑中的行轮询暂停覆盖）；二进制列逐位点击切换；引擎锁定的地址拒绝写入并回显；数值框统一输入过滤
 - 面板页 X 点为实心圆（红=无信号/绿=有信号）、Y 点为空心圆环，点击翻转；点位标签与端子文字前缀取 `Notation` 当前端口名（可在配置页自定义，解析规范名恒可用）；端口说明经双击弹出的端口编辑对话框编辑并自动持久化（X/Y 双击说明框——通断值与说明一并修改，说明框本体只读、悬停提示可编辑；IR/HR 双击热区仅数值框——数值与说明一并修改；任一服务运行中锁定编辑），仅用于标识端口用途、不参与 MCP 寻址；默认点数 X/Y 12、IR/HR 8；页内"复位"按钮一键清零四区数据（确认框，引擎运行中提示地址会被扫描回写）；"独立窗口"按钮把面板整体迁移到独立窗口（同一实例，状态与绑定不丢，便于调试），关闭独立窗口后自动迁回面板 Tab，弹出期间 Tab 显示占位提示，主窗口关闭时联动关闭
 - 顶部工具栏设置菜单：**导出/导入设置 zip**（settings.json + Ladders 目录）；导入前确认并强制重启生效，任一服务运行中或存在未保存梯形图修改时禁用
-- 底部日志区：通讯日志与 MCP 日志两张卡片切换，可暂停/清空/按方向过滤（RX/TX 着色区分），新日志自动滚动，可整体收起/展开（状态持久化）；Modbus 报文显示 hex，MQTT 报文显示 `MQTT RX/TX {topic} {JSON}` 文本，EtherNet/IP 报文显示 `EIP RX/TX {服务} {符号} {状态}` 文本
+- 底部日志区：通讯日志、MCP 日志与脚本控制台三张卡片切换，可暂停/清空/按方向过滤（RX/TX 着色区分），新日志自动滚动，可整体收起/展开（状态持久化）；Modbus 报文显示 hex，MQTT 报文显示 `MQTT RX/TX {topic} {JSON}` 文本，EtherNet/IP 报文显示 `EIP RX/TX {服务} {符号} {状态}` 文本
 - 状态栏固定紧凑高度，显示收发计数与 CRC 错误数；操作提示（锁定拒绝、启动失败原因等）靠右展示，超长截断为省略号并悬停显示全文，空提示自动隐藏
 - Light/Dark 双主题（ThemeManager 切换资源字典），主题下拉切换后立即落盘；Avalonia 入口切换主题时同步 Fluent `RequestedThemeVariant`（按主题名 Light/Dark），修复系统深色模式下亮色主题的编辑框等未重模板控件取深色变体前景（白字白底不可见）的问题
 - 字号统一三档规范（WPF/Avalonia 双入口一致）：辅助文本 12 / 正文 14 / 标题 16——原 10/11→12、12/13→14、标题类 14→16 批量归并；16 号加粗用于点位编辑弹窗标题、MCP 页接入地址/小节标题、配置页卡片标题；例外保留 MessageDialog 图标字形 26 号，DataGrid 表头取 14；Avalonia 默认 14 经 App.axaml Window 样式命中派生窗，WPF 隐式样式不作用于派生窗、窗口根元素显式 FontSize=14
 - Avalonia 数据表格外观微调：DataGrid 禁用自身聚焦消除单元格焦点框、行内编辑框直角、二进制位列宽 95
+- 工具栏配置按钮 ToolTip 采用通用文案「打开配置对话框」（不随配置页内容演进失效）
+
+### 4.12 Lua 脚本引擎（`LuaScriptEngine`）
+
+内置 Lua 脚本能力，供现场侧模拟（脚本写 di/ir 充当虚拟传感器）、端口联动与小型业务仿真；脚本页编辑单文件 `scripts.lua`，API 语义、沙箱白名单与完整示例见 `docs/脚本API说明.md`。
+
+- **实现**：MoonSharp 2.0.0 `Preset_HardSandbox` 硬沙箱，按白名单掩码组装核心库（basic/string/math/table/bit32/错误处理/元表/JSON），不加载 io/os/require/load 模块、未注册任何 CLR 互操作对象——脚本无文件、网络、系统、动态求值访问能力
+- **执行模型**：每个启用脚本独立后台线程顺序执行，节奏由脚本自身决定（循环 + `wait_ms`；`wait_ms` 直接阻塞当前线程，引擎停止/取消勾选时打断，不影响其他脚本）；无循环的顺序脚本主体执行一遍后线程退出，但**虚拟机与订阅不清理**——`subscribe_port` 回调继续生效，直到取消勾选/故障停用/引擎停止才清理
+- **数据访问（地址 0 基，与四区表格一致）**：`read_port(type, addr)`（位区返回 bool、寄存器区返回 0~65535）/ `write_port(type, addr, value)`（ci/di 接受 bool 或数值非零为真；ir/hr 仅数值、截取 0~65535）；区号 type：ci=0 线圈 / di=1 离散输入 / ir=3 输入寄存器 / hr=4 保持寄存器；**di/ir 写为模拟传感器侧入口**（主站协议不可写这两个区，与 Modbus 从站定位一致）
+- **事件驱动订阅**：`PlcDataStore` 写入口新增 `PortChanged` 事件（单写/批量写逐地址比对，**写同值不触发**；数据锁外、写入者线程同步执行；数据区复位 ResetAll 不触发）；`subscribe_port(type, addr, fn)` / `unsubscribe_port(type, addr)` 值变化时在写入者线程内即时回调 `fn(type, addr, value)`——变化响应无轮询延迟，回调应轻量（回调内 `wait_ms` 会阻塞写入方线程）
+- **并发模型**：MoonSharp Script 非线程安全——同一脚本主体与订阅回调经脚本级 Gate 互斥（脚本全局变量可跨主体/回调安全共享）；全部脚本的回调经引擎级锁**全局串行**（防跨脚本回调链交叉持有 Gate 形成 AB-BA 死锁），锁序引擎锁 → 脚本 Gate 从不反向
+- **生命周期与故障**：随主"启动/停止"联动（无启用脚本静默跳过，引擎始终随启停创建）；脚本页顶部「启用脚本」勾选为**唯一开关**（配置页不设卡片；运行期切换即时生效：拉起/打断线程、清理订阅与虚拟机；状态随 `settings.json` 的 `ScriptEnabled` 持久化）；语法错误、运行错误、参数非法（区号/地址非整数、越界、值类型错误）**自动停用该脚本**并经 UI 提示，不影响其余脚本；已知取舍——不含 `wait_ms` 的死循环线程无法强制终止（.NET 不能终止线程），持续到进程退出（后台线程随进程回收）
+- **持久化与 UI**：脚本单文件 `%AppData%\PLCSimulator\scripts.lua`（临时文件 + 原子替换；首次启动无文件时落盘示例代码、默认不启用，避免未感知即改写数据区）；设置导出 zip 同步打包 `scripts.lua`，导入校验同步接受；主窗口新增「脚本」Tab（梯形图之后）：工具条（启用勾选 + 保存按钮 + 运行状态胶囊 +「?」API 速查悬停提示）、圆角代码编辑器（Tab 缩进 4 空格、脏文件名星号）、底部文件名栏；`print` 输出进底部日志区"脚本控制台"卡片（脚本停用后残留线程输出丢弃防刷屏）
 
 ## 5. 线程模型与性能
 
@@ -360,6 +377,7 @@ UI 原则：
 | 串口读循环线程 | RTU 协议收发 | 专用循环 + `Stopwatch` 时间戳切帧，端口异常自动重试 |
 | MCP 服务线程 | HTTP 服务收发 | Kestrel 后台承载（进程内 ASP.NET Core），启停由 `SemaphoreSlim` 串行化 |
 | 梯形图扫描线程 | 梯形图整程序扫描 | `PeriodicTimer` 50ms tick 独立后台线程，随主窗口"启动/停止"同步开关 |
+| Lua 脚本线程 | 脚本主体执行与订阅回调 | 每启用脚本一个独立后台线程（循环 + `wait_ms` 自调节奏）；订阅回调由写入者线程同步驱动、经引擎级锁全局串行（见 4.12） |
 | UI 线程 | 界面刷新 | `DispatcherTimer`（Background 优先级）200ms 节流，批量取快照 diff 更新 |
 
 性能要点：
@@ -377,7 +395,8 @@ PLCSimulator/
 ├─ README.md                       # 使用指南（地址约定 / MCP 接入 / 模拟量仿真 / 等效实现）
 ├─ docs/
 │  ├─ PLC仿真器设计方案.md
-│  └─ 梯形图使用说明.md          # 梯形图功能使用说明
+│  ├─ 梯形图使用说明.md          # 梯形图功能使用说明
+│  └─ 脚本API说明.md             # Lua 脚本 API 语义、沙箱边界与示例
 ├─ src/
 │  ├─ PLCSimulator.Core/           # 纯逻辑库，net8.0，零 UI 依赖
 │  │  ├─ Data/
@@ -410,6 +429,9 @@ PLCSimulator/
 │  │  │  ├─ EnipChannelOptions.cs  # 端口/仅本机/点位数量/厂商 ID/产品名参数
 │  │  │  ├─ EnipProtocol.cs        # 封装头/CPF/CIP 路径与值编解码纯函数（可单测）
 │  │  │  └─ EnipRequestHandler.cs  # CIP 服务路由（符号读写/Identity，落 PlcDataStore）
+│  │  ├─ Scripting/
+│  │  │  ├─ LuaScriptEngine.cs     # MoonSharp 硬沙箱 Lua 引擎（独立线程 + PortChanged 端口事件订阅，见 4.12）
+│  │  │  └─ LuaScript.cs           # 脚本模型（名称/代码/启用标记）
 │  │  ├─ Ladder/
 │  │  │  ├─ LadderProgram.cs       # 集合/梯级/触点/线圈模型 + LadderKinds 枚举
 │  │  │  ├─ LadderVariable.cs      # 自定义变量模型 + 名称/引用校验（$名）与 0xF000 保留段常量
@@ -420,18 +442,20 @@ PLCSimulator/
 │  ├─ PLCSimulator.App.Shared/     # 共享前端库（net8.0，WPF/Avalonia 双入口引用，RootNamespace=PLCSimulator.App）
 │  │  ├─ Mcp/                      # McpServiceHost（Kestrel 承载）/ PlcPanelTools（工具集）/
 │  │  │                            # McpLogService（服务/连接/调用日志）
-│  │  ├─ ViewModels/               # MainWindow / Toolbar / ModbusTcp / Rtu / Mqtt / OpcUa / Enip / CommLog / McpLog / Mcp /
+│  │  ├─ ViewModels/               # MainWindow / Toolbar / ModbusTcp / Rtu / Mqtt / OpcUa / Enip / CommLog / McpLog / Mcp / Script /
 │  │  │                            # Panel / RegisterArea(抽象基类)+四区子类 /
 │  │  │                            # Ladder(VM/集合/梯级/单元格/变量/编辑模型，按职责拆 partial) /
 │  │  │                            # PointEdit / BinaryBits / IDialogService、ICommChannelViewModel 等接口（零 UI 框架依赖）
 │  │  ├─ UiDispatcher.cs           # UI 线程派发抽象（平台钩子注册实现，单例复用）
 │  │  ├─ ThemeManager.cs           # 主题切换（Light/Dark，随 settings.json 持久化，含 PlatformApply 平台钩子）
 │  │  ├─ SettingsStore.cs          # settings.json 读写 + 设置导入/导出 zip（暂存目录下次启动整体替换）
-│  │  └─ LadderStore.cs            # 梯形图集合文件存取（Ladders\ 目录，原子替换）
+│  │  ├─ LadderStore.cs            # 梯形图集合文件存取（Ladders\ 目录，原子替换）
+│  │  └─ ScriptStore.cs            # Lua 脚本单文件存取（scripts.lua，原子替换）
 │  ├─ PLCSimulator.App.Avalonia/   # Avalonia 前端（net8.0，主入口，Avalonia 12.1.2 Fluent + DataGrid）
 │  │  ├─ Program.cs / App.axaml    # 入口（启动最早阶段 Platform.Register）/ 应用资源与全局字体
 │  │  ├─ Platform.cs               # 平台钩子：注册 UiDispatcher 工厂与 ThemeManager.PlatformApply
 │  │  ├─ Views/                    # 各页面 View（.axaml）/ DialogService（IDialogService 实现，含嵌套模态泵）/
+│  │  │                            # ScriptView（脚本页）/ ScriptLogView（脚本控制台）/
 │  │  │                            # MessageDialog / NumericTextInputFilter（数值输入过滤附加属性）等
 │  │  ├─ Behaviors/                # DataGridEditBehavior（编辑态跟踪）/ LadderCellDragBehavior（元件拖拽移动）/
 │  │  │                            # RungDragReorderBehavior（梯级拖拽排序）/ DoubleClickBehavior 等
@@ -439,10 +463,10 @@ PLCSimulator/
 │  │  └─ Themes/                   # Controls.axaml 全局样式 + Light/Dark 主题资源字典
 │  └─ PLCSimulator.App/            # WPF 前端（net8.0-windows，遗留并行入口，可随时回退比对）
 │     ├─ Platform.cs               # WPF 平台钩子（捕获 Application.Current.Dispatcher / 主题字典替换）
-│     ├─ Views/                    # 对应 WPF 页面（XAML）与 DialogService（IDialogService 的 WPF 实现）
+│     ├─ Views/                    # 对应 WPF 页面（XAML，含 ScriptView / ScriptLogView）与 DialogService（IDialogService 的 WPF 实现）
 │     ├─ Behaviors/                # 对应 WPF 拖拽/编辑行为
 │     ├─ Themes/                   # Controls.xaml（全局样式）+ LightTheme.xaml / DarkTheme.xaml
-│     └─ MainWindow.xaml           # 主布局（工具栏 + 七个 Tab + 日志区 + 状态栏）
+│     └─ MainWindow.xaml           # 主布局（工具栏 + 八个 Tab + 日志区 + 状态栏）
 ├─ McpChatDemo/                    # 控制台 Demo：MCP 客户端 + OpenAI 兼容大模型
 ├─ OpcUaDemo/                      # 控制台 Demo：OPC UA 客户端（浏览/监视/读写/check）
 ├─ EtherNetIPDemo/                 # 控制台 Demo：EtherNet/IP 显式消息客户端（读写/发现/check）
@@ -473,6 +497,7 @@ PLCSimulator/
 | M7 v1.0 收尾 | 梯形图自定义变量（$引用 + 0xF000 自动分配）、拖拽编辑（梯级排序/元件移动）、集合手动保存、设置导入/导出 zip、面板复位按钮、发布打包脚本 | 变量 $引用启动后按分配地址参与扫描；导入 zip 重启后配置整体替换；publish 自动产出带版本号 zip | ✅ 已完成 |
 | M8 UI 迁移 | WPF → Avalonia 12 主入口切换、App.Shared 共享层抽取、双入口发布链路、逐页视觉零差异对齐 | 各页面截图与 WPF 基线零差异，双入口均可构建发布，功能行为一致 | ✅ 已完成 |
 | M8 多协议通道 | 通讯通道模块化（ICommChannel）+ MQTT / OPC UA / EtherNet-IP 三通道 + MQTT 内置 broker + 通讯方式五选一 + 端口名别名模型 + 四个协议 Demo 客户端 | 各通道经对应协议客户端端到端验证（读写/只读拒绝/发现/订阅），Demo `check` 子命令全自动通过 | ✅ 已完成 |
+| M9 Lua 脚本 | MoonSharp 硬沙箱脚本引擎（独立线程 + PortChanged 端口事件订阅）、脚本页与脚本控制台（WPF/Avalonia 双侧）、scripts.lua 持久化、设置导出含 scripts.lua、脚本 API 说明文档 | 脚本读写四区与端口订阅联动可演示；执行异常自动停用单脚本不影响其余；随主启停联动 | ✅ 已完成（未发布） |
 
 ## 8. 已定决策
 
@@ -494,3 +519,5 @@ PLCSimulator/
 | 面板默认点数 | 输入/输出 12 点、IR/HR 8 点（配置页 1~256 可调） | ✅ 已定 |
 | 通讯方式 | 配置页下拉**五选一互斥**（CommMode 派生各通道 Enabled，仅所选协议卡片显示；持久化沿用各通道 `Enabled` 字段，settings.json 结构不变） | ✅ 已定 |
 | 端口名模型 | **内部规范名 X/Y/IR/HR 恒定 + 自定义展示别名**：面板/梯形图内部解析恒接受规范名（自定义名等价、长前缀优先）；MCP 与 MQTT/OPC UA/EtherNet-IP 对外寻址不支持规范名兜底，统一取服务启动时的端口名/点位数快照，改名或调数量需重启对应服务 | ✅ 已定 |
+| Lua 脚本沙箱 | MoonSharp 2.0.0 `Preset_HardSandbox` 白名单（basic/string/math/table/bit32/错误处理/元表/JSON），无 io/os/require/load 与 CLR 互操作——脚本无文件/网络/系统访问能力；脚本写 di/ir 允许（模拟传感器侧入口，与主站只读语义不冲突） | ✅ 已定 |
+| 脚本持久化与开关 | 单文件 `%AppData%\PLCSimulator\scripts.lua` 手动"保存"落盘（原子替换，导出 zip 随包）；「启用脚本」勾选在脚本页顶部为唯一开关（settings.json `ScriptEnabled`），配置页不设卡片；引擎随主"启动/停止"联动 | ✅ 已定 |

@@ -17,6 +17,7 @@
 | **四区寄存器模型** | 线圈 `0x` / 离散输入 `1x` / 输入寄存器 `3x` / 保持寄存器 `4x`（每区 65536 点），作为系统唯一状态源 |
 | **手动编辑** | 四区表格与面板直接改值，寄存器多视图（十进制 / HEX / 二进制 / 浮点） |
 | **梯形图（基础位逻辑）** | 表格化编辑器按梯级组织常开/常闭触点与线圈/置位/复位，另支持比较元件、能流取反/逻辑或与运算线圈（add/sub/mul/div/mod）及位运算线圈（and/or/xor，16 位无符号）；**自定义变量**（集合内声明 `$名`，启动时从 0xF000 起自动分配真实地址）；梯级拖拽排序与元件拖拽移动；集合支持保存与重新载入；50ms 扫描执行，随主"启动/停止"联动，运行中实时高亮导通路径 |
+| **Lua 脚本** | 内置 MoonSharp 硬沙箱 Lua 引擎：脚本页编辑 `scripts.lua`，`read_port`/`write_port` 四区读写（di/ir 为模拟传感器侧写入口）、`subscribe_port` 端口变化事件驱动订阅、`wait_ms` 节拍控制、`print` 输出脚本控制台；随主"启动/停止"联动，执行异常自动停用单脚本 |
 | **面板页** | X/Y 指示灯面板模拟现场按钮与信号灯，点击翻转、双击弹出端口编辑框（通断/数值与端口说明一并修改），各点位可设端口说明（服务运行中锁定），四区名称前缀可自定义（默认 X/Y/IR/HR，自定义名是展示别名、面板/梯形图中规范名恒可解析；面板/梯形图记法随改名同步，MCP 与对外协议（MQTT/OPC-UA/EtherNet-IP）改名需重启对应服务、之后仅接受新端口名，梯形图文件恒存默认记法不受影响），支持一键弹出到独立窗口调试（关闭后自动迁回） |
 | **报文级通讯日志** | hex 帧收发记录（RX/TX 着色），联调排障必备 |
 | **快照持久化** | 四区值（稀疏）一键保存/载入（全量还原），面板页另有一键复位四区数据 |
@@ -83,6 +84,16 @@ dotnet publish src/PLCSimulator.App -c Release -r win-x64 --self-contained
 - 引用未声明或区类型不匹配时，所在梯级自动停用并在状态栏提示，不影响其余梯级
 - 集合编辑（增删梯级/改元件/变量）后点集合列表项出现的"保存"按钮落盘到 `%AppData%\PLCSimulator\Ladders\<集合名>.xml`，关窗时也会提示保存未保存的修改；集合列表项另提供"**重新载入**"按钮，从该集合已保存的文件恢复并丢弃未保存的修改
 
+### Lua 脚本
+
+主窗口"脚本"Tab（梯形图之后）内置 MoonSharp 硬沙箱 Lua 引擎，编辑 `%AppData%\PLCSimulator\scripts.lua`（首次启动自动落盘示例代码、默认不启用），顶部「启用脚本」勾选为唯一开关，随主"启动/停止"联动执行：
+
+- `read_port(type, addr)` / `write_port(type, addr, value)`：四区读写（地址 0 基，与四区表格一致；区号 type：ci=0 线圈 / di=1 离散输入 / ir=3 输入寄存器 / hr=4 保持寄存器；di/ir 为模拟传感器侧写入口，主站协议不可写这两个区）
+- `subscribe_port(type, addr, fn)` / `unsubscribe_port(type, addr)`：端口值变化事件驱动回调 `fn(type, addr, value)`（写同值不触发、数据区复位不触发），可用于现场信号联动模拟
+- `wait_ms(ms)` 阻塞当前脚本线程控制节奏（不影响其他脚本）；`print(...)` 输出底部日志区"脚本控制台"卡片
+
+沙箱白名单提供 basic/string/math/table/bit32/错误处理/元表/JSON，无 io/os/require/load 与任何 CLR 互操作——脚本无文件、网络、系统访问能力；执行异常自动停用该脚本，不影响其余脚本。完整 API 语义、线程模型与示例见 [docs/脚本API说明.md](docs/脚本API说明.md)。
+
 ### MCP 服务
 
 1. 启动主程序，在配置页勾选启用 MCP 服务（可选是否仅监听 127.0.0.1）
@@ -141,7 +152,7 @@ dotnet run --project McpChatDemo
 ```text
 上位机 / HMI ──Modbus/MQTT/OPC UA/EnIP──▶ 通讯通道（模块化） ──▶ PLC 数据区（唯一状态源）
                                              ▲
-                     梯形图引擎 / 手动编辑 ───┘
+                     梯形图引擎 / Lua 脚本 / 手动编辑 ───┘
                                              ▲
                      Avalonia 前端（MVVM）───┘   MCP 服务 ──▶ 大模型客户端
 ```
@@ -155,27 +166,29 @@ dotnet run --project McpChatDemo
 PLCSimulator.slnx
 ├── src/
 │   ├── PLCSimulator.Core/          # 纯逻辑库（net8.0）
-│   │   ├── Data/                   # PlcDataStore、浮点编解码、快照、目标引用、Notation 端口名
+│   │   ├── Data/                   # PlcDataStore（含 PortChanged 写变化事件）、浮点编解码、快照、目标引用、Notation 端口名
 │   │   ├── Communication/          # ICommChannel 通道抽象与点位快照
 │   │   ├── Modbus/                 # 自研协议栈：Crc16、Frames、TcpServer、RtuServer
 │   │   ├── Mqtt/                   # MQTT 通道（MQTTnet 客户端 + 内置 broker）与载荷编解码
 │   │   ├── OpcUa/                  # OPC UA 通道（参考栈服务器、地址空间、节点管理）
 │   │   ├── Enip/                   # EtherNet/IP 通道（自研封装层 + CIP 显式消息）
+│   │   ├── Scripting/              # Lua 脚本引擎（MoonSharp 硬沙箱、独立线程、端口事件订阅）
 │   │   ├── Ladder/                 # 梯形图引擎、程序模型、自定义变量、XML 存取
 │   │   └── Logging/                # TrafficLog 报文日志
 │   ├── PLCSimulator.App.Shared/    # 共享前端库（net8.0，WPF/Avalonia 双入口引用）
 │   │   ├── Mcp/                    # MCP 服务主机、面板工具、调用日志
-│   │   ├── ViewModels/             # 四区/梯形图/面板/各通讯通道/通讯日志/MCP 等 VM（零 UI 框架依赖）
-│   │   ├── SettingsStore.cs        # settings.json 读写 + 设置导入/导出 zip
+│   │   ├── ViewModels/             # 四区/梯形图/脚本/面板/各通讯通道/通讯日志/MCP 等 VM（零 UI 框架依赖）
+│   │   ├── SettingsStore.cs        # settings.json 读写 + 设置导入/导出 zip（含 scripts.lua）
 │   │   ├── LadderStore.cs          # 梯形图集合文件存取（%AppData%\PLCSimulator\Ladders）
+│   │   ├── ScriptStore.cs          # Lua 脚本单文件存取（%AppData%\PLCSimulator\scripts.lua，原子替换）
 │   │   └── UiDispatcher.cs         # UI 线程派发抽象 + ThemeManager 主题平台钩子
 │   ├── PLCSimulator.App.Avalonia/  # Avalonia 前端（net8.0，主入口）
-│   │   ├── Views/                  # 对应页面与对话框（.axaml，含 DialogService 模态泵）
+│   │   ├── Views/                  # 对应页面与对话框（.axaml，含 DialogService 模态泵、ScriptView 脚本页）
 │   │   ├── Behaviors/              # 表格编辑态跟踪、梯级拖拽排序、元件拖拽移动等附加行为
 │   │   ├── Themes/                 # Controls.axaml 全局样式 + Light/Dark 主题字典
 │   │   └── Platform.cs             # 平台钩子注册（UiDispatcher / ThemeManager）
 │   └── PLCSimulator.App/           # WPF 遗留前端（net8.0-windows，并行回退入口）
-│       ├── Views/                  # 对应 WPF 页面与对话框（XAML）
+│       ├── Views/                  # 对应 WPF 页面与对话框（XAML，含 ScriptView 脚本页）
 │       ├── Behaviors/              # 对应 WPF 拖拽/编辑行为
 │       └── Themes/                 # 主题样式
 ├── tests/
@@ -186,8 +199,9 @@ PLCSimulator.slnx
 ├── MqttDemo/                       # 控制台 Demo：MQTT 订阅/读写/独立内置 broker（check）
 ├── VersionHistory.md               # 版本记录
 └── docs/
-    ├── PLC仿真器设计方案.md         # 完整设计方案（v1.14）
-    └── 梯形图使用说明.md           # 梯形图功能使用说明
+    ├── PLC仿真器设计方案.md         # 完整设计方案（v1.15）
+    ├── 梯形图使用说明.md           # 梯形图功能使用说明
+    └── 脚本API说明.md              # Lua 脚本 API 语义、沙箱边界与示例
 ```
 
 ## 🛠 技术选型
@@ -200,6 +214,7 @@ PLCSimulator.slnx
 | MQTT 客户端 | MQTTnet 4.x |
 | OPC UA 服务器 | OPCFoundation.NetStandard.Opc.Ua.Server 1.5.x |
 | EtherNet/IP | 自研（封装层 + CIP 显式消息子集，无外部依赖） |
+| Lua 脚本引擎 | MoonSharp 2.0.0（Preset_HardSandbox 硬沙箱白名单） |
 | MCP | ModelContextProtocol.AspNetCore |
 | 序列化 | System.Text.Json（快照/配置）+ XML（梯形图） |
 | 串口 | System.IO.Ports |
@@ -217,7 +232,7 @@ PLCSimulator.slnx
 
 ## 📖 文档
 
-详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.14，对应实现 v1.1.1，含 Avalonia UI 迁移与 v1.1.1 视觉规范变更）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
+详细设计见 [docs/PLC仿真器设计方案.md](docs/PLC仿真器设计方案.md)（当前版本 v1.15，对应实现 v1.1.1 + 未发布改动，含 Avalonia UI 迁移与 Lua 脚本引擎）；梯形图功能详见 [docs/梯形图使用说明.md](docs/梯形图使用说明.md)，Lua 脚本 API 详见 [docs/脚本API说明.md](docs/脚本API说明.md)，版本变更见 [VersionHistory.md](VersionHistory.md)。
 
 ## 📄 许可证
 
