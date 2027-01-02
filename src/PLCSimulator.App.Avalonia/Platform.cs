@@ -16,6 +16,7 @@ internal static class Platform
     {
         // Avalonia 的 UIThread 为全局静态，派发器无状态，单例复用即可（无需每次 Capture 新建）
         UiDispatcher.Register(() => AvaUiDispatcher.Instance);
+        AvaUiDispatcher.Instance.StartTimer();
         ThemeManager.PlatformApply = ApplyTheme;
     }
 
@@ -57,6 +58,19 @@ internal static class Platform
         {
             if (!Dispatcher.UIThread.CheckAccess()) return Dispatcher.UIThread.Invoke(func);
             return func();
+        }
+
+        private DispatcherTimer? _timer;
+        public void StartTimer()
+        {
+            // 重入守卫：Register 重复调用时不重复创建计时器（旧的计时器无法停止，会造成重复 Tick）
+            if (_timer is not null) return;
+            _timer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(200),
+            };
+            _timer.Tick += OnTick;
+            _timer.Start();
         }
     }
 }

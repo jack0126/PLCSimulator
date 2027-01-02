@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Threading;
 using PLCSimulator.App.ViewModels;
 using PLCSimulator.App.Views;
 
@@ -11,7 +10,7 @@ namespace PLCSimulator.App;
 public partial class MainWindow : Window
 {
     private readonly MainWindowViewModel _viewModel;
-    private readonly DispatcherTimer _timer;
+    private readonly UiDispatcher _uiDispatcher;
     private Window? _panelPopupWindow;
 
     public MainWindow()
@@ -27,13 +26,8 @@ public partial class MainWindow : Window
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? "0.0.0").Split('+')[0];
         Title = $"PLCSimulator · v{version} · {Environment.UserName}";
-
-        _timer = new DispatcherTimer(DispatcherPriority.Background)
-        {
-            Interval = TimeSpan.FromMilliseconds(200),
-        };
-        _timer.Tick += (_, _) => OnTick();
-        _timer.Start();
+        _uiDispatcher = UiDispatcher.Capture();
+        _uiDispatcher.Tick += OnTick;
     }
 
     /// <summary>
@@ -93,7 +87,7 @@ public partial class MainWindow : Window
         popup.Show();
     }
 
-    private void OnTick()
+    private void OnTick(object? sender, EventArgs e)
     {
         _viewModel.Tick();
         // 底部日志区卡片切换：只滚动当前可见的列表，另一侧新日志标志保留到切换后再消费；
@@ -155,7 +149,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        _timer.Stop();
+        _uiDispatcher.Tick -= OnTick;
         _viewModel.ShutdownServices();
         _viewModel.SaveSettings();
         base.OnClosed(e);

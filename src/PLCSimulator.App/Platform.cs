@@ -10,6 +10,7 @@ internal static class Platform
     {
         // Dispatcher 为应用生命周期单例：首次 Capture 时捕获一次后复用实例
         UiDispatcher.Register(() => WpfUiDispatcher.Instance);
+        WpfUiDispatcher.Instance.StartTimer();
         ThemeManager.PlatformApply = ApplyTheme;
     }
 
@@ -55,6 +56,19 @@ internal static class Platform
         {
             if (_dispatcher is { } d && !d.CheckAccess()) return d.Invoke(func);
             return func();
+        }
+
+        private DispatcherTimer? _timer;
+        public void StartTimer()
+        {
+            // 重入守卫：Register 重复调用时不重复创建计时器（旧的计时器无法停止，会造成重复 Tick）
+            if (_timer is not null) return;
+            _timer = new DispatcherTimer(DispatcherPriority.Background)
+            {
+                Interval = TimeSpan.FromMilliseconds(200),
+            };
+            _timer.Tick += OnTick;
+            _timer.Start();
         }
     }
 }
