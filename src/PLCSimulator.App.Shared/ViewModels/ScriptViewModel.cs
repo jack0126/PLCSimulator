@@ -102,6 +102,8 @@ public partial class ScriptViewModel : ObservableObject
         _isDirty = dirty;
         OnPropertyChanged(nameof(IsDirty));
         OnPropertyChanged(nameof(FileDisplayName));
+        SaveScriptCommand.NotifyCanExecuteChanged();
+        UndoScriptCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>脚本 API 速查（脚本页顶部「?」标签的悬停提示，多行展示全部内置函数与关键语义）。</summary>
@@ -185,8 +187,9 @@ public partial class ScriptViewModel : ObservableObject
         }
     }
 
-    /// <summary>保存按钮命令：把当前代码落盘（运行中也可保存；重新启用脚本即以当前代码执行）。</summary>
-    [RelayCommand]
+    /// <summary>保存按钮命令：把当前代码落盘（运行中也可保存；重新启用脚本即以当前代码执行）。
+    /// 仅在脚本被修改未保存（IsDirty）时可点击，否则禁用。</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveScript))]
     private void SaveScript()
     {
         if (Persist(Script.Code))
@@ -194,6 +197,27 @@ public partial class ScriptViewModel : ObservableObject
             MarkSaved();
             _reporter.Report($"已保存脚本到 {ScriptStore.FilePath}");
         }
+    }
+
+    /// <summary>保存按钮可用条件：代码有修改未保存（撤消按钮同条件——无修改可撤消时禁用）。</summary>
+    private bool CanSaveScript() => _isDirty;
+
+    /// <summary>撤消按钮命令：丢弃未保存的修改，从 scripts.lua 重新载入代码到编辑器并清除脏标记
+    /// （运行中的脚本线程不受影响，其持有的是启动时的代码副本）。文件不存在或读取失败时仅报告，不改编辑器。</summary>
+    [RelayCommand(CanExecute = nameof(CanSaveScript))]
+    private void UndoScript()
+    {
+        string? code = ScriptStore.Load();
+        if (code is null)
+        {
+            _reporter.Report($"撤消失败：脚本文件 {ScriptStore.FilePath} 不存在或无法读取");
+            return;
+        }
+        // 绕开 Code 属性入口直接回写模型：恢复文件内容后应处于已保存的干净状态
+        Script.Code = code;
+        OnPropertyChanged(nameof(Code));
+        SetDirty(false);
+        _reporter.Report($"已丢弃未保存的修改，从 {ScriptStore.FilePath} 重新载入脚本");
     }
 
     /// <summary>落盘脚本；失败返回 false 并报告（调用方保持状态等待重试）。</summary>

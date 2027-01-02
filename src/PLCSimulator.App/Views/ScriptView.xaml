@@ -1,7 +1,7 @@
 <UserControl x:Class="PLCSimulator.App.Views.ScriptView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- Lua 脚本页（单脚本 scripts.lua）：顶部 「?」API 速查 + 启用勾选 + 保存按钮 + 状态胶囊，中部圆角编辑器卡片，卡片底部文件名栏 -->
+    <!-- Lua 脚本页（单脚本 scripts.lua）：顶部 「?」API 速查 + 启用勾选 + 保存按钮 + 状态胶囊，中部圆角编辑器卡片，卡片顶部文件名栏 -->
     <UserControl.Resources>
         <!-- 引擎状态胶囊：与 MCP 页 mcpPill 同一视觉语言（对应 Avalonia ScriptView 样式） -->
         <Style x:Key="ScriptPill" TargetType="Border">
@@ -38,7 +38,15 @@
                             ToolTip="保存脚本到 scripts.lua（运行中可保存；重新启用脚本即以当前代码执行）">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE74E;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
-                            <TextBlock Text=" 保存" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 保存脚本" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Command="{Binding UndoScriptCommand}" Style="{StaticResource FlatButton}"
+                            Height="26" Padding="10,0" MinWidth="0" Margin="8,0,0,0" VerticalAlignment="Center"
+                            ToolTip="丢弃未保存的修改，从 scripts.lua 重新载入脚本（脚本被修改过后可点击）">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center"/>
+                            <TextBlock Text=" 撤消脚本" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                 </StackPanel>
@@ -61,12 +69,12 @@
                 </StackPanel>
             </Grid>
         </Border>
-        <!-- 编辑器卡片：圆角描边，内部无边框编辑器 + 底部 API 速览栏 -->
+        <!-- 编辑器卡片：圆角描边，顶部 API 速览栏 + 内部无边框编辑器 -->
         <Border Margin="10" CornerRadius="8" BorderBrush="{DynamicResource LineSoft}" BorderThickness="1"
                 Background="{DynamicResource LogBg}">
             <DockPanel>
-                <Border DockPanel.Dock="Bottom" Background="{DynamicResource GridHeaderBg}" CornerRadius="0,0,7,7"
-                        BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,1,0,0" Padding="10,4">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource GridHeaderBg}" CornerRadius="7,7,0,0"
+                        BorderBrush="{DynamicResource LineSoft}" BorderThickness="0,0,0,1" Padding="10,4">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="&#xE8A5;" FontFamily="Segoe MDL2 Assets" FontSize="12" Margin="0,0,6,0"
