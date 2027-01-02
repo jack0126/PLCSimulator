@@ -62,7 +62,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     }
 
     /// <summary>子 VM 的状态提示统一回写到状态栏提示文本。</summary>
-    void IStatusReporter.Report(string message) => HintText = message;
+    void IStatusReporter.Report(string message) => StatusBar.HintText = message;
 
     /// <summary>梯形图运行期间被梯级驱动的地址视为锁定，面板与四区表格手动编辑给出提示。</summary>
     bool IAddressLockProvider.IsLocked(DataArea area, int index) => LadderEngine.IsLocked(area, index);
@@ -109,6 +109,9 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     /// <summary>MCP 日志卡片视图模型（底部日志区「MCP日志」列表数据源）。</summary>
     public McpLogViewModel McpLog { get; }
 
+    /// <summary>底部状态栏视图模型（运行状态胶囊、报文统计与操作提示，各处经本 VM 写入）。</summary>
+    public StatusBarViewModel StatusBar { get; } = new();
+
     /// <summary>线圈（0x）区表格视图模型。</summary>
     public CoilsViewModel Coils { get; }
     /// <summary>离散输入（1x）区表格视图模型。</summary>
@@ -124,18 +127,6 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
     public FloatWordOrder[] FloatWordOrders { get; } = Enum.GetValues<FloatWordOrder>();
 
     // ---------- 连接控制 ----------
-
-    /// <summary>状态栏运行状态文本（已停止 / 运行中等）。</summary>
-    [ObservableProperty]
-    private string _statusText = "已停止";
-
-    /// <summary>状态栏统计文本（当前为 RTU CRC 错误计数，无异常时为空）。</summary>
-    [ObservableProperty]
-    private string _statText = "";
-
-    /// <summary>操作提示（如地址锁定拒绝、启动失败原因）。</summary>
-    [ObservableProperty]
-    private string _hintText = "";
 
     /// <summary>任一通讯通道运行中，驱动状态胶囊圆点与底色、工具栏启停命令可用性。</summary>
     public bool IsRunning => Channels.Any(c => c.IsRunning);
@@ -157,6 +148,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         {
             OnPropertyChanged(nameof(IsRunning));
             OnPropertyChanged(nameof(CanEditConnectionSettings));
+            StatusBar.IsRunning = IsRunning; // 状态栏胶囊同步运行态
             Panel.CanEditLabel = !IsRunning;
             Toolbar.RefreshConnectionCommands();
         }
@@ -229,7 +221,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         }
         catch (Exception ex)
         {
-            HintText = $"梯形图扫描停止失败：{ex.Message}";
+            StatusBar.HintText = $"梯形图扫描停止失败：{ex.Message}";
         }
         finally
         {
@@ -288,8 +280,8 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
 
         if (IsRunning)
         {
-            StatusText = BuildStatus();
-            StatText = Rtu.CrcErrorCount > 0
+            StatusBar.StatusText = BuildStatus();
+            StatusBar.StatText = Rtu.CrcErrorCount > 0
                 ? $"RX {_trafficLog.RxCount} · TX {_trafficLog.TxCount} · CRC错误 {Rtu.CrcErrorCount}"
                 : $"RX {_trafficLog.RxCount} · TX {_trafficLog.TxCount}";
             CommLog.Refresh();
@@ -331,18 +323,18 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         if (!IsRunning)
         {
             // 五选一不变式保证恒有一个协议通道启用，通道启动失败时 errors 必非空；无错误却未运行仅属防御场景
-            HintText = errors.Count > 0
+            StatusBar.HintText = errors.Count > 0
                 ? string.Join("；", errors)
                 : "通讯服务未能启动，请检查配置页的通讯方式与连接参数";
             return;
         }
         if (errors.Count > 0)
         {
-            HintText = string.Join("；", errors);
+            StatusBar.HintText = string.Join("；", errors);
         }
 
         CommLog.Reset();
-        StatusText = BuildStatus();
+        StatusBar.StatusText = BuildStatus();
 
         // 启用梯形图时同步启动扫描引擎（无梯级时静默跳过）；连通性已由启动入口预检，跳过引擎内重复校验
         if (LadderEnabled)
@@ -374,8 +366,8 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
         {
             await channel.StopAsync();
         }
-        StatusText = BuildStatus();
-        StatText = "";
+        StatusBar.StatusText = BuildStatus();
+        StatusBar.StatText = "";
     }
 
     // ---------- 关窗清理与设置持久化 ----------
@@ -433,7 +425,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             string normalizedPort = CommChannelViewModelBase.NormalizePortText(tcp.PortText, "502");
             if (normalizedPort != tcp.PortText)
             {
-                HintText = $"端口配置无效（\"{tcp.PortText}\"），已重置为 {normalizedPort}";
+                StatusBar.HintText = $"端口配置无效（\"{tcp.PortText}\"），已重置为 {normalizedPort}";
             }
             Tcp.Enabled = tcp.Enabled;
             Tcp.PortText = normalizedPort;
@@ -498,7 +490,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             if (!anyCommEnabled)
             {
                 string fallbackHint = "旧配置中各通讯协议均未启用，已按五选一模型回退为 Modbus-TCP";
-                HintText = HintText.Length > 0 ? $"{HintText}；{fallbackHint}" : fallbackHint;
+                StatusBar.HintText = StatusBar.HintText.Length > 0 ? $"{StatusBar.HintText}；{fallbackHint}" : fallbackHint;
             }
         }
         finally
@@ -607,7 +599,7 @@ public partial class MainWindowViewModel : ObservableObject, IStatusReporter, IA
             return;
         }
         _store.ResetAll();
-        HintText = engineRunning
+        StatusBar.HintText = engineRunning
             ? "已复位：四区数据清零（引擎运行中，梯级驱动的地址将随扫描回写）"
             : "已复位：四区数据全部清零";
     }

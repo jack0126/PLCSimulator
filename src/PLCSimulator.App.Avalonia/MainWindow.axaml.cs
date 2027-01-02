@@ -28,6 +28,11 @@ public partial class MainWindow : Window
         // 关闭应用委托：VM 重启流程需要关闭当前进程，Avalonia 依赖收敛在 View 层注入
         _viewModel = new MainWindowViewModel(new DialogService(this), ShutdownApp);
         DataContext = _viewModel;
+        // 日志行 MaxHeight 钳制（对应 WPF RowDefinition DataTrigger）：Avalonia 的 RowDefinition
+        // 无 DataContext/样式系统，只能在此订阅 LogCollapsed 设置 MaxHeight；
+        // GridSplitter 拖动只写 Height 本地值，MaxHeight 钳制始终生效，展开后保留拖动高度
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        ApplyLogRowMaxHeight();
         // 版本号取自 csproj 的 <Version>（编译时写入 InformationalVersion），发布时只改 csproj；
         // SDK 在 git 仓库构建时会以 "+<commit>" 追加源码版本，按 "+" 分割取主版本段
         var version = (Assembly.GetExecutingAssembly()
@@ -50,6 +55,21 @@ public partial class MainWindow : Window
         {
             lifetime.Shutdown();
         }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.LogCollapsed))
+        {
+            ApplyLogRowMaxHeight();
+        }
+    }
+
+    /// <summary>日志行收起钳制 42（仅显示工具条）/ 展开上限 220，对应 WPF RowDefinition DataTrigger。</summary>
+    private void ApplyLogRowMaxHeight()
+    {
+        // 行 3 = 日志区行（见 RootGrid.RowDefinitions 注释）
+        RootGrid.RowDefinitions[3].MaxHeight = _viewModel.LogCollapsed ? 42 : 220;
     }
 
     /// <summary>

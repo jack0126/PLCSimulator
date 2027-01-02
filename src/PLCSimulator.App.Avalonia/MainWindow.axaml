@@ -3,7 +3,7 @@
         xmlns:views="clr-namespace:PLCSimulator.App.Views"
         x:Class="PLCSimulator.App.MainWindow"
         x:CompileBindings="False"
-        Width="1152" Height="736"
+        Width="1152" Height="738"
         CanResize="False" CanMinimize="True" CanMaximize="False"
         Title="PLCSimulator"
         Background="{DynamicResource WindowBg}">
@@ -99,47 +99,61 @@
         <Style Selector="Border.statusPill.running Ellipse">
             <Setter Property="Fill" Value="{DynamicResource StatusRunDot}"/>
         </Style>
-
-        <!-- 底部日志区高度：展开 170 / 收起自适应（对应 WPF DataTrigger LogCollapsed） -->
-        <Style Selector="Border.logArea">
-            <Setter Property="Height" Value="170"/>
-        </Style>
-        <Style Selector="Border.logArea.collapsed">
-            <Setter Property="Height" Value="NaN"/>
-        </Style>
     </Window.Styles>
 
-    <DockPanel TextBlock.Foreground="{DynamicResource Ink}">
+    <Grid x:Name="RootGrid" TextBlock.Foreground="{DynamicResource Ink}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="5"/>
+            <!-- 收起用 MaxHeight 钳制而非 Height 触发：GridSplitter 拖动会把 Height 写成本地值
+                 （本地值优先级高于样式，Height 钳制会失效），但从不写 MaxHeight，钳制始终生效；
+                 且展开后保留用户拖动的高度。Avalonia 的 RowDefinition 无 DataContext/样式系统，
+                 无法像 WPF 用 DataTrigger，MaxHeight 钳制由 code-behind 订阅 LogCollapsed 实现 -->
+            <RowDefinition Height="170" MinHeight="42"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
         <!-- ============ 顶部工具栏（见 Views/ToolbarView.axaml） ============ -->
-        <views:ToolbarView DockPanel.Dock="Top" DataContext="{Binding Toolbar}"/>
+        <views:ToolbarView Grid.Row="0" DataContext="{Binding Toolbar}"/>
+        
+        <!-- ============ 中央标签区 ============ -->
+        <TabControl Name="MainTabs" Grid.Row="1" Classes="mainTabs" Margin="10,10,10,8" Background="Transparent" BorderThickness="0"
+                    Padding="0">
+            <TabItem Name="PanelTab" Header="面板">
+                <views:PanelView Name="PanelViewControl" DataContext="{Binding Panel}"
+                                 PopoutRequested="OnPanelPopoutRequested"/>
+            </TabItem>
+            <TabItem Header="梯形图">
+                <views:LadderView DataContext="{Binding Ladder}"/>
+            </TabItem>
+            <TabItem Header="脚本">
+                <views:ScriptView DataContext="{Binding Script}"/>
+            </TabItem>
+            <TabItem Header="MCP服务">
+                <views:McpView DataContext="{Binding Mcp}"/>
+            </TabItem>
+            <TabItem Header="离散输入(1x)">
+                <views:DiscreteInputsView DataContext="{Binding DiscreteInputs}"/>
+            </TabItem>
+            <TabItem Header="线圈(0x)">
+                <views:CoilsView DataContext="{Binding Coils}"/>
+            </TabItem>
+            <TabItem Header="输入寄存器(3x)">
+                <views:InputRegistersView DataContext="{Binding InputRegisters}"/>
+            </TabItem>
+            <TabItem Header="保持寄存器(4x)">
+                <views:HoldingRegistersView DataContext="{Binding HoldingRegisters}"/>
+            </TabItem>
+        </TabControl>
 
-        <!-- ============ 底部状态栏：运行状态 + 报文统计 + 操作提示 ============ -->
-        <Border DockPanel.Dock="Bottom" Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
-                BorderThickness="0,1,0,0" Padding="12,0">
-            <DockPanel>
-                <!-- 操作提示：与运行状态同行，靠右对齐；空文本隐藏 -->
-                <TextBlock DockPanel.Dock="Right" Text="{Binding HintText}" VerticalAlignment="Center"
-                           Margin="16,0,0,0" Foreground="{DynamicResource HintFg}"
-                           FontSize="14" TextWrapping="Wrap" MaxWidth="600" TextAlignment="Right" MaxHeight="40" TextTrimming="CharacterEllipsis"
-                           ToolTip.Tip="{Binding HintText}"
-                           IsVisible="{Binding HintText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
-                <StackPanel Orientation="Horizontal" Margin="0,5">
-                    <!-- 运行状态胶囊 -->
-                    <Border Classes="statusPill" Classes.running="{Binding IsRunning}"
-                            CornerRadius="13" Padding="12,4" VerticalAlignment="Center" BorderThickness="1">
-                        <StackPanel Orientation="Horizontal" Spacing="0">
-                            <Ellipse Width="9" Height="9" Margin="0,0,7,0"/>
-                            <TextBlock Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="14"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Text="{Binding StatText}" Margin="16,0,0,0" VerticalAlignment="Center"
-                               Foreground="{DynamicResource InkFaint}" FontSize="14"/>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
+        <!-- ============ 日志区与标签区之间的分隔条：拖拽调整日志区高度 ============ -->
+        <!-- Fluent GridSplitter 默认 MinHeight=6 会超出 5px 分隔行，需归零 -->
+        <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" MinHeight="0"
+                      ShowsPreview="True" Background="{DynamicResource Line}"/>
+        
         <!-- ============ 底部日志区：通讯日志 / MCP日志 / 脚本控制台卡片切换 ============ -->
-        <Border DockPanel.Dock="Bottom" Classes="logArea" Classes.collapsed="{Binding LogCollapsed}"
+        <Border Grid.Row="3"
                 Background="{DynamicResource BarBg}" BorderBrush="{DynamicResource Line}"
                 BorderThickness="0,1,0,0">
             <DockPanel>
@@ -226,34 +240,8 @@
             </DockPanel>
         </Border>
 
-        <!-- ============ 中央标签区 ============ -->
-        <TabControl Name="MainTabs" Classes="mainTabs" Margin="10,10,10,8" Background="Transparent" BorderThickness="0"
-                    Padding="0">
-            <TabItem Name="PanelTab" Header="面板">
-                <views:PanelView Name="PanelViewControl" DataContext="{Binding Panel}"
-                                 PopoutRequested="OnPanelPopoutRequested"/>
-            </TabItem>
-            <TabItem Header="梯形图">
-                <views:LadderView DataContext="{Binding Ladder}"/>
-            </TabItem>
-            <TabItem Header="脚本">
-                <views:ScriptView DataContext="{Binding Script}"/>
-            </TabItem>
-            <TabItem Header="MCP服务">
-                <views:McpView DataContext="{Binding Mcp}"/>
-            </TabItem>
-            <TabItem Header="离散输入(1x)">
-                <views:DiscreteInputsView DataContext="{Binding DiscreteInputs}"/>
-            </TabItem>
-            <TabItem Header="线圈(0x)">
-                <views:CoilsView DataContext="{Binding Coils}"/>
-            </TabItem>
-            <TabItem Header="输入寄存器(3x)">
-                <views:InputRegistersView DataContext="{Binding InputRegisters}"/>
-            </TabItem>
-            <TabItem Header="保持寄存器(4x)">
-                <views:HoldingRegistersView DataContext="{Binding HoldingRegisters}"/>
-            </TabItem>
-        </TabControl>
-    </DockPanel>
+        <!-- ============ 底部状态栏（见 Views/StatusBarView.axaml） ============ -->
+        <views:StatusBarView Grid.Row="4" DataContext="{Binding StatusBar}"/>
+
+    </Grid>
 </Window>

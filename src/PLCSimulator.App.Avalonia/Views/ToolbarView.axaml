@@ -159,7 +159,7 @@
                         <Grid ColumnDefinitions="Auto,Auto,Auto">
                             <!-- 设置主按钮：直接打开设置对话框 -->
                             <Button Grid.Column="0" Classes="segment segLeft"
-                                    Command="{Binding OpenSettingsCommand}" ToolTip.Tip="TCP、串口与显示设置">
+                                    Command="{Binding OpenSettingsCommand}" ToolTip.Tip="打开配置对话框">
                                 <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                             </Button>
                             <!-- 中间细分隔线：上下留白避免顶到边框 -->

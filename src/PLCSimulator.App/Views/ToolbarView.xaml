@@ -177,7 +177,7 @@
                             </Grid.ColumnDefinitions>
                             <!-- 设置主按钮：直接打开设置对话框 -->
                             <Button Grid.Column="0" Style="{StaticResource SettingsSegmentButton}" Tag="5,0,0,5"
-                                    Command="{Binding OpenSettingsCommand}" ToolTip="TCP、串口与显示设置">
+                                    Command="{Binding OpenSettingsCommand}" ToolTip="打开配置对话框">
                                 <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center"/>
                             </Button>
                             <!-- 中间细分隔线：上下留白避免顶到边框 -->
